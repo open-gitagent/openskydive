@@ -1,0 +1,8 @@
+name: A row with no element in it
+system: windows
+steps:
+  - id: supplier-shown
+    action: Wait for the supplier's row.
+    wait_for:
+      window: Suppliers
+      row: [Acme, Main Street]

@@ -1,0 +1,22 @@
+<!doctype html>
+<title>Shop</title>
+<h1>Shop</h1>
+<button onclick="out.textContent = 'ordered ' + (++n)">Order</button>
+<input id="q" aria-label="Search">
+<input id="pw" type="password" aria-label="Password">
+<label><input type="checkbox" id="agree"> Agree</label>
+<a href="#done" onclick="out.textContent = 'linked'">Done link</a>
+<p id="out">waiting</p>
+<table aria-label="Ledger"><thead><tr><th>Invoice</th><th>Supplier</th><th>Amount</th></tr></thead><tbody>
+<tr><td>INV-1</td><td>Acme</td><td>100.00</td></tr>
+<tr><td>INV-2</td><td>Globex</td><td>200.00</td></tr>
+<tr><td>INV-3</td><td>Initech</td><td>300.00</td></tr></tbody></table>
+<button onclick="setTimeout(function () { later.textContent = 'done later'; }, 1500)">Later</button>
+<p id="later">not yet</p>
+<label>Search By <select onchange="chose.textContent = 'chose ' + this.value"><option>Bank Name</option><option>Bank Number</option><option>Bank Code</option></select></label>
+<p id="chose">none chosen</p>
+<script>
+var n = 0;
+// a page titled apart from the others, so a browser's tabs tell it
+if (location.hash === '#board') document.title = 'Board';
+</script>

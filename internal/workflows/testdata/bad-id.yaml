@@ -1,0 +1,6 @@
+name: An id that breaks the rule
+system: windows
+steps:
+  - id: Save Form
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}

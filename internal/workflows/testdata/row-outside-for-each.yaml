@@ -1,0 +1,12 @@
+name: A row read outside a for_each
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [supplier]}
+steps:
+  - id: supplier
+    action: Type the supplier.
+    set:
+      window: Finance
+      role: textbox
+      name: Supplier
+      value: ${{ row.supplier }}

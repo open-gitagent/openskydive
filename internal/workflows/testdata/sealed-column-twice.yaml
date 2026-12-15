@@ -1,0 +1,8 @@
+name: One sealed column named twice
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [account_number], sealed_columns: [account_number, account_number]}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

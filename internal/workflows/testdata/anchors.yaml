@@ -1,0 +1,9 @@
+name: A target written once and used twice
+system: windows
+steps:
+  - id: name
+    action: Type the name.
+    set: &form {window: Finance, role: textbox, name: Name, value: Ada}
+  - id: again
+    action: Type the name again.
+    set: *form

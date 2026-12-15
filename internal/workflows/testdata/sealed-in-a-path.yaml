@@ -1,0 +1,11 @@
+name: A sealed value put as a path
+system: windows
+inputs:
+  - {name: pin, type: sealed}
+steps:
+  - id: file
+    action: Pick the file.
+    set:
+      window: Open
+      by: path
+      value: ${{ inputs.pin }}

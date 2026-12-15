@@ -1,0 +1,17 @@
+name: A sealed value beside other text
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [account_number], sealed_columns: [account_number]}
+steps:
+  - id: each
+    action: Go through the accounts.
+    for_each:
+      rows: accounts
+      steps:
+        - id: reference
+          action: Type the payment reference.
+          set:
+            window: Finance
+            role: textbox
+            name: Reference
+            value: Account ${{ row.account_number }}

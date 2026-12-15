@@ -1,0 +1,7 @@
+name: A step names a driver tool
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+    tool: click_element

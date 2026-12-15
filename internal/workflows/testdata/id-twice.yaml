@@ -1,0 +1,9 @@
+name: One id on two steps
+system: linux
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+  - id: save
+    action: Close the form.
+    press: {window: Finance, keys: ctrl+w}

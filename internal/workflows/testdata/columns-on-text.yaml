@@ -1,0 +1,8 @@
+name: Columns on a text input
+system: windows
+inputs:
+  - {name: supplier, type: text, columns: [name]}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

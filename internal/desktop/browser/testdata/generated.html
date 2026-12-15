@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Generated</title>
+<style>
+  /* Buttons whose words the style sheet puts in, as icon buttons often
+     are: plain words, and a glyph of an icon font, which is no word. */
+  .settings::before { content: "Settings"; }
+  .more::after { content: " \2192"; }
+  .glyph::before { content: "\e900"; font-family: icons; }
+  /* A tab that keeps the room its words take in bold, with a copy of
+     them its style adds and hides, so it does not move when chosen. */
+  [data-content]::before { content: attr(data-content); display: block; height: 0; visibility: hidden; font-weight: bold; }
+</style>
+</head>
+<body>
+  <button class="settings" type="button"></button>
+  <a class="more" href="#more">More</a>
+  <button class="glyph" type="button" title="Close"></button>
+  <a href="#issues"><span data-content="Issues">Issues</span></a>
+</body>
+</html>

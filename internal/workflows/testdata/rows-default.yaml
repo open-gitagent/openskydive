@@ -1,0 +1,11 @@
+name: A rows input with a default
+system: windows
+inputs:
+  - name: accounts
+    type: rows
+    columns: [supplier]
+    default: Acme
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

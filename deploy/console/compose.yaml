@@ -1,0 +1,63 @@
+# The Console and its Postgres on one machine.
+#
+# Make its settings once from the example and fill them in (keep the file
+# out of git: it holds secrets):
+#
+#   cp deploy/console/console.env.example console.env
+#
+# Then, from the repository's root:
+#
+#   docker compose -f deploy/console/compose.yaml --env-file console.env up -d --build   # build and start
+#   docker compose -f deploy/console/compose.yaml --env-file console.env logs -f console  # watch its log
+#   docker compose -f deploy/console/compose.yaml --env-file console.env down             # stop, data kept
+#
+# The Console applies its own schema to the database as it starts. Postgres
+# is reached from the Console alone, never published.
+services:
+  # The database. Its data lives in the "postgres" volume, so it survives
+  # a restart or a new image; "down -v" deletes it. The health check lets
+  # the Console wait until it takes connections.
+  postgres:
+    image: postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped
+
+  # The Console, built from the Dockerfile beside this file. It starts once
+  # Postgres is healthy. Compose refuses to start when a required setting
+  # (":?") is empty. The database's password goes into the URL here, so it
+  # is letters and digits alone.
+  console:
+    build:
+      context: ../..
+      dockerfile: deploy/console/Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+    image: openskydive-console:${VERSION:-dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      CONSOLE_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable
+      CONSOLE_KEY: ${CONSOLE_KEY:?set CONSOLE_KEY}
+      CONSOLE_TOKEN: ${CONSOLE_TOKEN:?set CONSOLE_TOKEN}
+      CONSOLE_OPENAI_KEY: ${CONSOLE_OPENAI_KEY:-}
+      CONSOLE_OPENAI_URL: ${CONSOLE_OPENAI_URL:-}
+      CONSOLE_LYZR_KEY: ${CONSOLE_LYZR_KEY:-}
+      CONSOLE_LYZR_URL: ${CONSOLE_LYZR_URL:-}
+      CONSOLE_TRIGGER_ALLOW_PRIVATE: ${CONSOLE_TRIGGER_ALLOW_PRIVATE:-}
+      CONSOLE_NOTIFY_URL: ${CONSOLE_NOTIFY_URL:-}
+      CONSOLE_URL: ${CONSOLE_URL:-}
+    ports:
+      - "${CONSOLE_PORT:-8000}:8000"
+    restart: unless-stopped
+
+volumes:
+  postgres:

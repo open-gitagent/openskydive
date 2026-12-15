@@ -1,0 +1,6 @@
+name: Keys typed with no value
+system: windows
+steps:
+  - id: note
+    action: Type the note.
+    set: {window: Finance, role: textbox, name: Note, by: keys}

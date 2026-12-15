@@ -1,0 +1,11 @@
+name: A sealed value in a target's name
+system: windows
+inputs:
+  - {name: pin, type: sealed}
+steps:
+  - id: go
+    action: Sign in.
+    click:
+      window: Sign In
+      role: button
+      name: Go ${{ inputs.pin }}

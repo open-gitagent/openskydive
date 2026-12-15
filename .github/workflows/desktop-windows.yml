@@ -1,0 +1,54 @@
+# The Windows driver's real-desktop test opens real apps (a WinForms window,
+# a Swing window through the Java Access Bridge, and Chrome), acts on them
+# through the driver's tools and reads each effect back, so it needs a real
+# Windows desktop with a signed-in session. GitHub's x64 Windows runners have
+# one. Their ARM64 runner cannot bring a window to the front, so ARM64 is
+# only vetted, by make lint in the check workflow, and not run here.
+name: desktop on Windows
+
+on:
+  pull_request:
+    paths:
+      - "internal/desktop/**"
+      - "internal/protocol/**"
+      - "cmd/desktop-driver/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/desktop-windows.yml"
+  push:
+    branches: [main]
+    paths:
+      - "internal/desktop/**"
+      - "internal/protocol/**"
+      - "cmd/desktop-driver/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/desktop-windows.yml"
+  workflow_dispatch:
+
+# The token each job is given reads the repository and nothing more: no
+# job writes to it, and none uses a secret.
+permissions:
+  contents: read
+
+jobs:
+  real-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      # The Swing window runs as a single source file, and its JDK holds the
+      # Java Access Bridge; the runner images differ in their default Java.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Unit tests
+        run: go test -count=1 ./internal/desktop/... ./cmd/desktop-driver
+      - name: Real-desktop test
+        env:
+          DRIVER_TEST_DESKTOP: "1"
+        run: go test -count=1 -v -run TestWindowsDesktop ./internal/desktop/windows

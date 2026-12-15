@@ -1,0 +1,12 @@
+name: A sealed input written as a reference
+system: windows
+inputs:
+  - {name: approver_pin, type: sealed}
+steps:
+  - id: pin
+    action: Type the approver's PIN.
+    set:
+      window: Finance
+      role: textbox
+      name: Approver PIN
+      value: ⟪approver_pin⟫

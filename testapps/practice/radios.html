@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: radios</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Membership</h1>
+  <!-- One of several to choose, each named by a value a row may hold. -->
+  <form onsubmit="return false">
+    <fieldset>
+      <legend>Plan</legend>
+      <label><input type="radio" name="plan" value="Basic"> Basic</label>
+      <label><input type="radio" name="plan" value="Standard"> Standard</label>
+      <label><input type="radio" name="plan" value="Premium"> Premium</label>
+    </fieldset>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    // saved is the plan chosen at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(document.querySelector("input:checked")?.value ?? "");
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

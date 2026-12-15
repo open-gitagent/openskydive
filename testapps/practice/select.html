@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a select</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>State</h1>
+  <!-- A dropdown as react-select draws one: a press lands on its
+       placeholder or its frame, never on the small box inside, and opens
+       the list as the button goes down. -->
+  <form aria-label="Address" onsubmit="return false">
+    <label for="state">State</label>
+    <div class="control" id="control">
+      <div class="value" id="value">Select State</div>
+      <div class="input"><input id="state" aria-autocomplete="list" autocomplete="off" size="1"></div>
+    </div>
+    <div id="menu" class="list select__menu hidden"></div>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    const STATES = ["Uttar Pradesh", "Kerala", "Punjab", "Goa"];
+    const menu = document.getElementById("menu");
+    let chosen = "";
+    document.getElementById("control").onmousedown = (e) => {
+      e.preventDefault();
+      document.getElementById("state").focus();
+      menu.classList.toggle("hidden");
+    };
+    menu.replaceChildren(...STATES.map((s) => {
+      const o = document.createElement("div");
+      o.setAttribute("role", "option");
+      o.textContent = s;
+      o.onmousedown = (e) => {
+        e.preventDefault();
+        chosen = s;
+        document.getElementById("value").textContent = s;
+        menu.classList.add("hidden");
+      };
+      return o;
+    }));
+    // saved is every state saved, in order; a save empties the select.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(chosen);
+      chosen = "";
+      document.getElementById("value").textContent = "Select State";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

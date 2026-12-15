@@ -1,0 +1,11 @@
+name: An if on the screen with no element
+system: windows
+steps:
+  - id: listed
+    action: Approve it when the list shows it.
+    if:
+      shows: {window: Payments}
+      then:
+        - id: approve
+          action: Ask for approval.
+          click: {window: Finance, role: button, name: Approve}

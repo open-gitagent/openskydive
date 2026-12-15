@@ -1,0 +1,20 @@
+name: A value a row captures, read after the rows
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [supplier]}
+steps:
+  - id: each
+    action: Go through the accounts.
+    for_each:
+      rows: accounts
+      steps:
+        - id: account-id
+          action: Keep the new account's id.
+          find: {window: Finance, role: text, name: Account ID, capture: account_id}
+  - id: report
+    action: Type the last account's id in the report.
+    set:
+      window: Report
+      role: textbox
+      name: Account ID
+      value: ${{ captured.account_id }}

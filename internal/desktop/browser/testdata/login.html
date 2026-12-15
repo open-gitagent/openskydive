@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Login</title></head>
+<body>
+  <form id="login" aria-label="Login" onsubmit="return false">
+    <p id="creds">Use next credentials: Username: student Password: Password123</p>
+    <p><label for="username">Username</label> <input id="username"></p>
+    <p><label for="password">Password</label> <input id="password" type="password"></p>
+    <p><button type="button" id="submit" onclick="document.getElementById('status').textContent = 'Signed in as ' + document.getElementById('username').value">Submit</button></p>
+    <p id="status"></p>
+  </form>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="csrf-token" content="tok-meta-123"><title>Bank Accounts</title></head>
+<body>
+  <form onsubmit="return false">
+    <label for="name">Account Name</label>
+    <input id="name" type="text" oninput="document.getElementById('typed').textContent = 'typed: ' + this.value">
+    <label>PIN <input id="pin" type="password" value="4412-9"></label>
+    <input id="otp" aria-label="Code" autocomplete="One-Time-Code" value="551234">
+    <input id="word" name="user_password" aria-label="Sign-in word" value="hunter2-clear">
+    <input id="digits" aria-label="Card digits" style="-webkit-text-security: disc" value="8841-77">
+    <span><input maxlength="1" aria-label="Box 1" value="Q"><input maxlength="1" aria-label="Box 2" value="R"><input maxlength="1" aria-label="Box 3" value="S"><input maxlength="1" aria-label="Box 4" value="T"></span>
+    <input id="ref" aria-label="Reference">
+    <button type="button" id="show" onclick="document.getElementById('pin').type = 'text'">Show PIN</button>
+    <input type="hidden" name="csrf" value="tok-hidden-456">
+    <label for="by">Search By</label>
+    <select id="by" onchange="document.getElementById('chosen').textContent = 'chosen: ' + this.value">
+      <option value="name">Bank Name</option>
+      <option value="number">Bank Number</option>
+    </select>
+    <button type="button" aria-label="Search"><svg width="10" height="10"><circle cx="5" cy="5" r="4"/></svg></button>
+    <button type="button" onclick="document.getElementById('status').textContent = 'saved ' + document.getElementById('name').value">Save</button>
+  </form>
+  <p id="typed"></p>
+  <p id="chosen"></p>
+  <p id="status">No search conducted.</p>
+  <span id="more" style="cursor: pointer" onclick="document.getElementById('status').textContent = 'more shown'">More details</span>
+  <div id="card" style="cursor: pointer" onclick="document.getElementById('status').textContent = 'card opened'"><span id="card-title">Payables</span> <b>42</b></div>
+  <div id="trash" title="Delete row" style="cursor: pointer; width: 20px" onclick="document.getElementById('status').textContent = 'row deleted'"><svg width="10" height="10"><circle cx="5" cy="5" r="4"/></svg></div>
+  <textarea id="chat" aria-label="Message" onkeydown="if (event.key === 'Enter') { document.getElementById('status').textContent = 'sent ' + this.value; this.value = ''; event.preventDefault(); }"></textarea>
+  <table>
+    <tr><th>Bank</th></tr>
+    <tr><td id="cell">Harbor Savings Bank</td></tr>
+  </table>
+  <ul aria-label="Banks">
+    <li><button type="button">Pick</button></li>
+    <li><button type="button">Pick</button></li>
+  </ul>
+  <bank-panel></bank-panel>
+  <div id="section" aria-label="Account Information" role="group" style="height: 30px"></div>
+  <section aria-label="Copy from here"><label for="custid">Customer ID</label> <input id="custid" readonly value="CUST-7781"></section>
+  <p id="refno">REF-48213</p>
+  <div id="notes" contenteditable="true" aria-label="Notes">Due REF-48213</div>
+  <div id="popup" role="dialog" aria-label="Search and Select: Bank Name"><button type="button" id="go">Go</button></div>
+  <div style="margin-top: 3000px">
+    <button type="button" onclick="document.getElementById('status').textContent = 'far pressed'">Far</button>
+  </div>
+  <script>
+    document.getElementById("cell").addEventListener("click", () => { document.getElementById("status").textContent = "cell pressed"; });
+    customElements.define("bank-panel", class extends HTMLElement {
+      connectedCallback() {
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = '<button type="button">Inside</button>';
+        root.querySelector("button").onclick = () => { document.getElementById("status").textContent = "inside pressed"; };
+      }
+    });
+  </script>
+</body>
+</html>

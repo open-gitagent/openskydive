@@ -1,0 +1,163 @@
+Makes gitagent v3.0.0 (commit 6665a8577ad1777c005fde8017bc12d384f282f4)
+compile and run on Windows.
+
+crates/cli/src/sandbox_exec.rs: Windows cannot replace a process with
+another (exec), so there the sandbox launcher says the sandbox is not
+available. gitagent never starts the launcher on Windows anyway, since the
+sandbox counts as unavailable there.
+
+crates/repo/src/lib.rs: the folder and script that answer git's password
+prompt get mode 0700 on Unix only. Windows has no mode bits.
+
+crates/terminal/src/lib.rs: portable-pty can tell which process owns the
+terminal only on Unix. On Windows the shell is never taken to own it, which
+is what Unix answers when it cannot tell: after Ctrl-C, a command whose end
+was not seen has its shell restarted.
+
+crates/terminal/src/lib.rs, on every system: the shell starts with the
+first command, not with each run. gitagent started one for every run, even
+with its own tools off, as Comm Head runs it. On Windows that failed: it
+needs bash, which only Git for Windows brings, and Windows' pseudo console
+first asks for the cursor's place (ESC[6n) and shows nothing until it is
+answered, which gitagent never does, so the run stopped after 30 seconds.
+A run that never uses the terminal now starts no shell.
+
+deploy/gitagent/build.sh applies this with git apply after checking out
+that commit; git apply skips these lines.
+
+diff --git a/crates/cli/src/sandbox_exec.rs b/crates/cli/src/sandbox_exec.rs
+index c637d31..104449a 100644
+--- a/crates/cli/src/sandbox_exec.rs
++++ b/crates/cli/src/sandbox_exec.rs
+@@ -4,6 +4,7 @@
+ //! internally, when the sandbox is on.
+ 
+ use std::ffi::OsString;
++#[cfg(unix)]
+ use std::os::unix::process::CommandExt;
+ use std::path::PathBuf;
+ use std::process::ExitCode;
+@@ -45,7 +46,12 @@ pub(crate) fn run(args: &[OsString]) -> ExitCode {
+     if let Status::Partial(note) | Status::Unsupported(note) = &sandbox.status {
+         eprintln!("gitagent: sandbox limited: {note}");
+     }
++    #[cfg(unix)]
+     let err = sandbox.command(&program).args(rest).exec();
++    // Windows cannot replace a process with another, and gitagent never turns
++    // the sandbox on there (`gitagent_sandbox::available` is false).
++    #[cfg(not(unix))]
++    let err = "the sandbox is not available on this system";
+     eprintln!("gitagent __sandbox: cannot start {program:?}: {err}");
+     ExitCode::from(127)
+ }
+diff --git a/crates/repo/src/lib.rs b/crates/repo/src/lib.rs
+index cd0e6ee..8c908e7 100644
+--- a/crates/repo/src/lib.rs
++++ b/crates/repo/src/lib.rs
+@@ -292,8 +292,12 @@ fn check(out: Output, args: &[&str]) -> Result<String> {
+ /// The helper prints a user name or the token from the environment. The
+ /// script itself holds no secret.
+ fn write_askpass(dir: &Path) -> Result<PathBuf> {
++    #[cfg(unix)]
+     use std::os::unix::fs::PermissionsExt;
+     std::fs::create_dir_all(dir)?;
++    // Windows has no mode bits: there the folder and the script keep the
++    // access their parent folder gives.
++    #[cfg(unix)]
+     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+     let path = dir.join("git-askpass.sh");
+     std::fs::write(
+@@ -302,6 +306,7 @@ fn write_askpass(dir: &Path) -> Result<PathBuf> {
+             "#!/bin/sh\ncase \"$1\" in\n  Username*) echo x-access-token ;;\n  *) printf '%s\\n' \"${TOKEN_VAR}\" ;;\nesac\n"
+         ),
+     )?;
++    #[cfg(unix)]
+     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700))?;
+     Ok(path)
+ }
+diff --git a/crates/terminal/src/lib.rs b/crates/terminal/src/lib.rs
+index 0e149aa..d5bc18b 100644
+--- a/crates/terminal/src/lib.rs
++++ b/crates/terminal/src/lib.rs
+@@ -129,27 +129,26 @@ pub struct Session {
+     /// Set when Ctrl-C was sent to the running command.
+     interrupted: bool,
+     cwd: PathBuf,
++    /// Set once a shell has started; a later start is a restart.
++    spawned: bool,
+ }
+ 
+ impl Session {
++    /// The shell itself starts with the first command, so a run that never
++    /// uses the terminal needs no shell on the computer (Windows has none
++    /// unless Git for Windows is installed).
+     pub async fn start(cfg: ShellConfig) -> Result<Self> {
+         std::fs::create_dir_all(&cfg.script_dir)
+             .with_context(|| format!("creating {}", cfg.script_dir.display()))?;
+-        let mut session = Session {
++        Ok(Session {
+             cwd: cfg.cwd.clone(),
+             cfg,
+             shell: None,
+             seq: 0,
+             running: None,
+             interrupted: false,
+-        };
+-        // Starting a shell very rarely fails right after the fork (seen under
+-        // heavy parallel load); one fresh attempt is enough.
+-        if session.spawn().await.is_err() {
+-            session.kill();
+-            session.spawn().await?;
+-        }
+-        Ok(session)
++            spawned: false,
++        })
+     }
+ 
+     /// Directory the shell was in after the last finished command.
+@@ -175,7 +174,14 @@ impl Session {
+             notes.extend(self.interrupt_running().await?);
+         }
+         let mut restarted = false;
+-        if self.shell.is_none() {
++        if self.shell.is_none() && !self.spawned {
++            // Starting a shell very rarely fails right after the fork (seen
++            // under heavy parallel load); one fresh attempt is enough.
++            if self.spawn().await.is_err() {
++                self.kill();
++                self.spawn().await?;
++            }
++        } else if self.shell.is_none() {
+             self.spawn().await?;
+             restarted = true;
+             notes.push(format!(
+@@ -242,6 +248,7 @@ impl Session {
+ 
+     /// True when the shell, not a program it started, owns the terminal: it is
+     /// at its prompt or running a shell builtin.
++    #[cfg(unix)]
+     fn shell_in_foreground(&self) -> bool {
+         let Some(shell) = &self.shell else {
+             return false;
+@@ -255,6 +262,13 @@ impl Session {
+         }
+     }
+ 
++    /// Windows has no process group that owns a terminal, so this cannot be
++    /// told there; false is what the Unix version answers when it cannot tell.
++    #[cfg(not(unix))]
++    fn shell_in_foreground(&self) -> bool {
++        false
++    }
++
+     /// Waits up to `yield_ms` more for a command that is still running.
+     pub async fn poll(&mut self, yield_ms: u64) -> Result<ExecResult> {
+         let started = Instant::now();
+@@ -385,6 +399,7 @@ impl Session {
+                 String::from_utf8_lossy(&res.output)
+             );
+         }
++        self.spawned = true;
+         Ok(())
+     }
+ 

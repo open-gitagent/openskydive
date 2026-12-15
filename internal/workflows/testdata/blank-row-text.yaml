@@ -1,0 +1,10 @@
+name: A row with a blank text
+system: windows
+steps:
+  - id: pick
+    action: Pick the supplier's row.
+    click:
+      window: Suppliers
+      role: cell
+      name: Supplier
+      row: [Acme, " "]

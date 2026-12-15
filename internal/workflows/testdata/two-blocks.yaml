@@ -1,0 +1,7 @@
+name: A step that does two things
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+    press: {window: Finance, keys: ctrl+s}

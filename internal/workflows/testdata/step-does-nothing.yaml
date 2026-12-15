@@ -1,0 +1,5 @@
+name: A step that does nothing
+system: windows
+steps:
+  - id: think
+    action: Think about the form.

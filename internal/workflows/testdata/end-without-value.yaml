@@ -1,0 +1,6 @@
+name: Text added with no value
+system: windows
+steps:
+  - id: note
+    action: Add to the note.
+    set: {window: Finance, role: textbox, name: Note, by: end}

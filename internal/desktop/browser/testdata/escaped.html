@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Escaped</title>
+<style>
+  /* Utility classes whose names hold characters a selector escapes, as
+     "hover:underline", with rules for the pointer over them. */
+  .hover\:underline:hover { text-decoration: underline; }
+  .hover\:bg-\[\#eee\]:hover { background: #eee; }
+  .group:hover .group-hover\:visible { visibility: visible; }
+  [data-kind="card"]:hover { outline: 1px solid; }
+</style>
+</head>
+<body>
+  <nav class="group">
+    <button class="hover:underline" type="button">Docs</button>
+    <h3 class="group-hover:visible hover:bg-[#eee]">Blog</h3>
+  </nav>
+  <h3 data-kind="card">Card</h3>
+</body>
+</html>

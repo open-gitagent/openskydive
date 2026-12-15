@@ -1,0 +1,1565 @@
+/* The page's look: a compact app in the product's palette, an off-white
+   sidebar beside white content, cards with a hairline edge and a faint
+   shadow, orange for the one action of a screen,
+   green for what went well. Every word a person reads is in Figtree, in
+   sentence case; mono is only for machine text and the sidebar's group
+   names. */
+
+@font-face {
+  font-family: "Figtree";
+  src: url("/fonts/Figtree.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+/* Light is white content beside an off-white sidebar, in the product's
+   black; dark is its black and off-white pairing. Orange stays the accent
+   in both. The theme follows the computer's unless the person picks one
+   (data-theme on <html>). */
+:root {
+  color-scheme: light;
+
+  /* The product's palette. */
+  --black: #1f2022;
+  --orange: #fe4b1e;
+  --stone: #a8a298;
+  --offwhite: #fafaf9;
+  --white: #ffffff;
+
+  /* What each colour is for. */
+  --canvas: var(--white);
+  --card: var(--white);
+  --sunk: var(--offwhite);
+  --side: var(--offwhite);
+  --ink: var(--black);
+  --ink-soft: #6b675f;
+  --ink-faint: #78736a;
+  --line: #e3e1de;
+  --line-soft: #f1f0ee;
+  --line-strong: #cfccc7;
+  --button: var(--black);
+  --on-button: var(--offwhite);
+  --button-hover: #000000;
+  --accent: var(--orange);
+  --on-accent: var(--white);
+  --accent-hover: #e8401a;
+  --bad: #c4391a;
+  --good: #267a4c;
+  --run: #043e77;
+  --elevate: 0 1px 2px rgb(31 32 34 / 5%), 0 1px 1px rgb(31 32 34 / 3%);
+  --radius: 10px;
+  --radius-sm: 8px;
+
+  /* Figtree is the page's face, served from here. Code is the system's own
+     monospace, for text whose exact characters matter: a file, an
+     address, a secret's name, a key.
+
+     Every colour text is drawn in, the greys, green, red and navy among
+     them, is at least 4.5:1 on the canvas and on a card, the least small
+     text needs to be read. White on the product's orange, the main button,
+     is 3.4:1, large enough for its bold words. */
+  --font: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bar: 48px;
+  --side-width: 232px;
+  --gutter: clamp(16px, 3vw, 40px);
+}
+
+/* Dark: the values only, set twice so the computer's choice and the
+   person's both reach them. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #1f2022;
+    --card: #26282b;
+    --sunk: #1a1b1d;
+    --side: #18191b;
+    --ink: #fafaf9;
+    --ink-soft: #b8b4ad;
+    --ink-faint: #9a958c;
+    --line: #34363a;
+    --line-soft: #2b2d30;
+    --line-strong: #4a4744;
+    --button: #fafaf9;
+    --on-button: #1f2022;
+    --button-hover: #ffffff;
+    --on-accent: #ffffff;
+    --accent-hover: #ff6a45;
+    --bad: #ff7a55;
+    --good: #4cc38a;
+    --run: #6aa8ff;
+    --elevate: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #1f2022;
+  --card: #26282b;
+  --sunk: #1a1b1d;
+  --side: #18191b;
+  --ink: #fafaf9;
+  --ink-soft: #b8b4ad;
+  --ink-faint: #9a958c;
+  --line: #34363a;
+  --line-soft: #2b2d30;
+  --line-strong: #4a4744;
+  --button: #fafaf9;
+  --on-button: #1f2022;
+  --button-hover: #ffffff;
+  --on-accent: #ffffff;
+  --accent-hover: #ff6a45;
+  --bad: #ff7a55;
+  --good: #4cc38a;
+  --run: #6aa8ff;
+  --elevate: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--canvas);
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One weight: emphasis is size, colour or space, never bold. */
+h1,
+h2,
+h3,
+strong,
+b,
+th {
+  font-weight: 400;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The frame: the sections down the left, folding to a rail of icons; the
+   screen's bar on top; the screen below. On a small screen the sections
+   open over the screen from the menu button. */
+.frame {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.frame.folded {
+  --side-width: 64px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  background: var(--side);
+  box-shadow: inset -1px 0 0 var(--line);
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  margin-bottom: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand .logo {
+  display: block;
+  flex: none;
+}
+
+/* The product's name beside its mark, as one line. */
+.logo.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* A group's name is a signpost, not something read, so it alone keeps the
+   small tracked mono. */
+.nav-group {
+  padding: 14px 10px 4px;
+  color: var(--ink-faint);
+  font-family: var(--code);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-item:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line), var(--elevate);
+}
+
+.nav-item .count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.frame.folded .nav-text,
+.frame.folded .nav-group,
+.frame.folded .nav-item .count {
+  display: none;
+}
+
+.frame.folded .nav-item,
+.frame.folded .brand {
+  justify-content: center;
+  padding: 0;
+}
+
+/* The full lockup, or the sail alone on the folded rail. */
+.brand-mark,
+.frame.folded .brand-full {
+  display: none;
+}
+
+.frame.folded .brand-mark {
+  display: block;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--gutter);
+  background: var(--canvas);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+/* Where the person is, as the top bar says it: the sail, then the
+   section. */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+/* The search box of the top bar, which opens the jump list (Ctrl or Cmd
+   with K). */
+button.search-box {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 240px;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--sunk);
+  color: var(--ink-faint);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+}
+
+button.search-box:hover {
+  background: var(--sunk);
+  color: var(--ink-soft);
+}
+
+button.search-box kbd {
+  margin-left: auto;
+  font-family: var(--code);
+  font-size: 10.5px;
+}
+
+@media (max-width: 640px) {
+  button.search-box {
+    width: 36px;
+  }
+  button.search-box span,
+  button.search-box kbd {
+    display: none;
+  }
+}
+
+.content-bar .end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A button that is only an icon, such as the menu or the theme. */
+button.icon-button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+
+button.icon-button:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.menu-button {
+  display: none;
+}
+
+.scrim {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .frame,
+  .frame.folded {
+    grid-template-columns: minmax(0, 1fr);
+    --side-width: 260px;
+  }
+  .sidebar {
+    position: fixed;
+    left: 0;
+    width: var(--side-width);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .frame.open .sidebar {
+    transform: none;
+  }
+  .frame.open .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgb(0 0 0 / 35%);
+  }
+  /* The drawer never folds: the rail is for a wide screen. */
+  .frame.folded .nav-text,
+  .frame.folded .nav-group,
+  .frame.folded .brand-full {
+    display: revert;
+  }
+  .frame.folded .brand-mark {
+    display: none;
+  }
+  .frame.folded .nav-item {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+  .frame.folded .brand {
+    justify-content: flex-start;
+    padding: 0 8px 0 10px;
+  }
+  .menu-button {
+    display: inline-flex;
+  }
+  .fold-button {
+    display: none !important;
+  }
+}
+
+/* A screen: its head, then its cards. */
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px var(--gutter) 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-content: start;
+}
+
+main > * {
+  min-width: 0;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 8px;
+}
+
+.page-head .titles {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.page-head h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  color: var(--ink-soft);
+  font-size: 14px;
+  max-width: 72ch;
+}
+
+.back {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--ink);
+}
+
+/* Labels: a size under the body's, in sentence case, as people write,
+   with digits of one width, such as "Row 12". */
+.label,
+th,
+.field > span:first-child,
+.field > label:first-child,
+.tag,
+.status,
+.kind {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  color: var(--ink-soft);
+}
+
+.quiet {
+  color: var(--ink-soft);
+}
+
+/* A certificate's fingerprint: 64 characters a person compares by eye. */
+.fingerprint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* The whole a figure is part of, as "of 40" after "34". */
+.stat-of {
+  color: var(--ink-faint);
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.faint {
+  color: var(--ink-faint);
+}
+
+.small {
+  font-size: 13.5px;
+}
+
+/* Cards: white, a hairline edge, 10px corners and a faint shadow. */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line), var(--elevate);
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.card > * {
+  min-width: 0;
+}
+
+.card.flush {
+  padding: 0;
+  gap: 0;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.card-head h2,
+h2 {
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: 15px;
+  letter-spacing: -0.005em;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.grid.two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+.grid.three {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+/* A screen with a side column, such as a recording and its controls. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+  align-items: start;
+}
+
+.split > aside {
+  position: sticky;
+  top: calc(var(--bar) + 24px);
+  display: grid;
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split > aside {
+    position: static;
+  }
+}
+
+/* Buttons: 34 high, black; the one orange button is the screen's main
+   action. */
+.btn,
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--button);
+  color: var(--on-button);
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+button:hover,
+.btn:hover {
+  background: var(--button-hover);
+}
+
+.btn.primary,
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn.primary:hover,
+button.primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn.quiet,
+button.quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.btn.quiet:hover,
+button.quiet:hover {
+  background: var(--line-soft);
+}
+
+button.link {
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.link:hover {
+  color: var(--ink);
+}
+
+button.danger {
+  color: var(--bad);
+}
+
+button.small,
+.btn.small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+button:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Fields: off-white with a hairline edge, a label above. */
+.field {
+  display: grid;
+  gap: 6px;
+  /* Fields side by side, one with a hint under it, start level: the
+     others' rows are not stretched to its height. */
+  align-content: start;
+}
+
+.field > span:first-child,
+.field > label:first-child {
+  color: var(--ink);
+}
+
+.field .hint {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* A select draws its own arrow, 12px in from its right edge, as the
+   browser's own sits against the edge whatever the padding. Two halves
+   of a square make the chevron, in the soft ink, so dark mode reaches it. */
+select {
+  appearance: none;
+  padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%),
+    linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.form .row {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+/* A choice of two or more ways, each a card the person picks. */
+.choices {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+/* New run's choice of what to run sits above its form. */
+.run-what {
+  margin-bottom: 24px;
+}
+
+.choice {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.choice .check {
+  font-size: 16px;
+}
+
+/* Code: the system's monospace, as a file or a value. */
+code,
+pre,
+.code {
+  font-family: var(--code);
+  font-size: 13px;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+pre,
+textarea.code {
+  margin: 0;
+  padding: 16px;
+  border-radius: 4px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: auto;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+}
+
+textarea.code {
+  min-height: 420px;
+  resize: vertical;
+}
+
+/* Tables: quiet heads, hairline rows. Digits are all one width, so times
+   and counts line up down a column. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  color: var(--ink-soft);
+  padding: 9px 14px;
+  box-shadow: inset 0 -1px 0 var(--line);
+  white-space: nowrap;
+}
+
+td {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  vertical-align: top;
+}
+
+tr:last-child td {
+  box-shadow: none;
+}
+
+tr.link {
+  cursor: pointer;
+}
+
+tr.link:hover td {
+  background: var(--sunk);
+}
+
+/* Status: a word after its mark. Running is navy and pulses, done is green
+   with a tick, failed is red, anything else is stone. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--stone);
+  flex: none;
+}
+
+.status.running {
+  color: var(--run);
+}
+
+.status.running::before {
+  background: var(--run);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.status.done {
+  color: var(--good);
+}
+
+.status.done::before {
+  content: "✓";
+  width: auto;
+  height: auto;
+  background: none;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.status.failed {
+  color: var(--bad);
+}
+
+.status.failed::before {
+  background: var(--bad);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* A small tag, such as a step's kind or "Sealed". */
+.tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--line-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A card that opens when asked for, as Try it out. */
+details.card > summary {
+  cursor: pointer;
+}
+
+details.card[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* How a target check found a step's target: green when a play would find
+   it as one element, red otherwise, with why under it. */
+.target-state {
+  display: inline-grid;
+  gap: 2px;
+  max-width: 340px;
+  text-align: right;
+  font-size: 12px;
+}
+
+.target-state.bad .state {
+  color: var(--bad);
+}
+
+.target-state.good .state {
+  color: var(--good);
+}
+
+.target-state.later .state {
+  color: var(--ink-soft);
+}
+
+.tag.agent {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.tag.orange {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Figures: a large number over its label, two to a row at most. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stat {
+  display: grid;
+  gap: 4px;
+}
+
+.stat .figure {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A select beside a button is as wide as its words, not the row. */
+.actions > select {
+  width: auto;
+}
+
+/* Tabs: the tab you are on is underlined in orange. */
+.tabs {
+  display: flex;
+  gap: 24px;
+  box-shadow: inset 0 -1px 0 var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs button {
+  height: 38px;
+  padding: 0;
+  background: none;
+  color: var(--ink-soft);
+  border-radius: 0;
+}
+
+.tabs button:hover {
+  background: none;
+  color: var(--ink);
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* A tab's panel that holds a screen's cards, spaced as the screen's own. */
+.tab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+/* Messages: a problem in red, a success in green with a tick. */
+.problem {
+  color: var(--bad);
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  box-shadow: inset 3px 0 0 var(--ink), inset 0 0 0 1px var(--line);
+}
+
+.notice.bad {
+  color: var(--bad);
+  box-shadow: inset 3px 0 0 var(--bad), inset 0 0 0 1px var(--line);
+}
+
+.notice.good {
+  color: var(--good);
+  box-shadow: inset 3px 0 0 var(--good), inset 0 0 0 1px var(--line);
+}
+
+.notice.good::before {
+  content: "✓ ";
+}
+
+/* A notice that quotes lines as they were written, such as the lines of a
+   file an error points at. */
+.notice pre {
+  margin: 8px 0;
+  color: inherit;
+}
+
+/* A computer's screen, live: the picture as wide as its box, and in full
+   screen as large as fits, on black. */
+.screen {
+  display: grid;
+  gap: 8px;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+}
+
+.screen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.screen:fullscreen {
+  align-content: center;
+  padding: 16px;
+  background: #000000;
+}
+
+.screen:fullscreen img {
+  max-height: calc(100vh - 80px);
+  object-fit: contain;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 32px 24px;
+  color: var(--ink-soft);
+}
+
+/* Key and value pairs. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  align-items: baseline;
+}
+
+.facts dt {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+/* A workflow's steps as an outline: each step's number, kind and words;
+   a for each or an if holds its steps behind a rule. */
+.outline {
+  display: grid;
+  gap: 2px;
+}
+
+/* A step on one line: its tick and number, its kind, its words, and what
+   can be done to it. The first column fits the tick and two digits. */
+.step {
+  display: grid;
+  grid-template-columns: 44px 84px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border-radius: 4px;
+}
+
+.step:hover {
+  background: var(--sunk);
+}
+
+.step .n {
+  font-size: 13px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The tick sits on the number's baseline, so the row's first line reads
+   level, the number with the kind and the words. */
+.step .n .check {
+  gap: 6px;
+  align-items: baseline;
+}
+
+.step .what {
+  display: grid;
+  gap: 2px;
+}
+
+.step .target {
+  color: var(--ink-faint);
+  font-family: var(--code);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.step.selected {
+  background: var(--line-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* An each-row or if mark between a recording's steps. */
+.step.mark {
+  background: var(--sunk);
+}
+
+.step.bad .what > span:first-child {
+  color: var(--bad);
+}
+
+.kind {
+  color: var(--ink-soft);
+}
+
+.block {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 6px 24px;
+  padding-left: 16px;
+  box-shadow: inset 2px 0 0 var(--line-strong);
+}
+
+/* A card that explains, as what a person sees while recording. */
+.guide h2 {
+  margin-bottom: 12px;
+}
+
+.guide ul.plain {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.good-text {
+  color: var(--good);
+}
+
+.bad-text {
+  color: var(--bad);
+}
+
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-family: var(--code);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Where a for each or an if ends, under its last step. */
+.block-end {
+  padding: 4px 12px 8px 0;
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding: 10px 12px 4px 0;
+}
+
+@media (max-width: 640px) {
+  .step {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .step .kind,
+  .step .what,
+  .step .side {
+    grid-column: 2;
+  }
+  .block {
+    margin-left: 8px;
+    padding-left: 10px;
+  }
+}
+
+/* A live log, newest at the bottom. */
+.log {
+  display: grid;
+  gap: 0;
+  max-height: 520px;
+  overflow: auto;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  font-size: 14px;
+}
+
+.log time {
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+
+/* The access token's form, over the screen. */
+.over {
+  max-width: 440px;
+  margin: 48px auto 0;
+}
+
+/* A file chooser, drawn as a button: the browser's own input is hidden but
+   still takes the click and the keyboard. */
+.upload {
+  position: relative;
+  overflow: hidden;
+}
+
+.upload input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A choice that cannot be taken, and why, stays readable but quiet. */
+.choice:has(input:disabled) {
+  cursor: default;
+  background: var(--sunk);
+}
+
+.choice:has(input:disabled) .check {
+  color: var(--ink-faint);
+}
+
+/* A value in a table stays on one line, as a model's name. */
+td code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* A side column taller than the screen scrolls on its own while it stays
+   in view. */
+@media (min-width: 961px) {
+  .split > aside {
+    max-height: calc(100vh - var(--bar) - 48px);
+    overflow-y: auto;
+  }
+}
+
+/* The row a person types while recording, beside the steps: each value
+   large in the monospace, as its exact characters matter, with Copy. It
+   folds to its title. */
+.sample-panel summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.sample-panel summary h2 {
+  display: inline;
+}
+
+.sample-values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+}
+
+.sample-values dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.sample-value {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* A side column long enough to need its own scroll, as a review's with the
+   trial card: it keeps to the window's height, so its end is reached
+   without scrolling the steps away. */
+@media (min-width: 961px) {
+  .split > aside.side-scrolls {
+    max-height: calc(100dvh - var(--bar) - 48px);
+    overflow-y: auto;
+  }
+}
+
+/* Trying a draft: each row to play in a box of its own, the trial as it
+   plays, and the trials made before. */
+.try-row {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.trial-now {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+}
+
+.trials summary {
+  cursor: pointer;
+}
+
+.trials li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+/* An earlier trial: how it played, its rows and their results, and what
+   can be done with it. */
+.trials li.trial-card {
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* What a trial's agent did to get past a step, under its trial. */
+.trial-fix {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+}
+
+/* The jump list: a box over the screen that finds a computer, a workflow,
+   a run or an action by its words, opened from the top bar's search or
+   with Ctrl or Cmd and K. */
+.jump-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 12vh 16px 16px;
+  background: rgb(0 0 0 / 25%);
+}
+
+.jump {
+  width: min(560px, 100%);
+  display: grid;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line), 0 16px 48px rgb(0 0 0 / 18%);
+  overflow: hidden;
+}
+
+.jump input:not([type="checkbox"]) {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 0;
+  background: var(--card);
+  box-shadow: inset 0 -1px 0 var(--line);
+  font-size: 15px;
+}
+
+.jump ul {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.jump li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.jump li[aria-selected="true"] {
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.jump li .kind {
+  margin-left: auto;
+}
+
+.jump > p {
+  padding: 14px 16px;
+}
+
+/* The rows a run stopped at for a person: one box each, the question in
+   the reading size, the cells and the answer under it. */
+.answer-rows {
+  display: grid;
+  gap: 16px;
+}
+
+.answer-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.answer-row legend {
+  padding: 0 6px;
+}
+
+.answer-question {
+  margin: 0;
+}
+
+.answer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* A schedule's days, side by side. */
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+fieldset.field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* A cell that keeps its words on one line, as a row's values in a narrow
+   panel that scrolls sideways. */
+.nowrap {
+  white-space: nowrap;
+}

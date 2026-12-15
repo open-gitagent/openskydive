@@ -1,0 +1,209 @@
+Lets a tool the client answers give pictures that reach the model, on
+gitagent v3.0.0 (commit 6665a8577ad1777c005fde8017bc12d384f282f4).
+
+crates/core/src/lib.rs, crates/cli/src/ipc.rs: an external tool's answer
+carries pictures with its text: the client's `callback_response` result
+may hold `images: [{media_type, data}]`, which become the tool output's
+images, as gitagent's own tools' are.
+
+crates/provider/src/compat.rs: a Chat Completions endpoint took a tool
+result's pictures as "not supported" and left them out. A tool message carries text alone, so the pictures now follow
+the tool messages in a user message, as image parts, the turn's text
+after them. An endpoint that takes no pictures refuses such a call;
+the client gives pictures only where they are wanted.
+
+diff --git a/crates/cli/src/ipc.rs b/crates/cli/src/ipc.rs
+index b303816..13d2be7 100644
+--- a/crates/cli/src/ipc.rs
++++ b/crates/cli/src/ipc.rs
+@@ -34,7 +34,7 @@ use gitagent_core::{
+ };
+ use gitagent_hooks::{Decision, ToolHooks};
+ use gitagent_loader::v1;
+-use gitagent_provider::{Message, ToolSpec};
++use gitagent_provider::{ImageData, Message, ToolSpec};
+ use gitagent_record::Events;
+ use serde_json::{json, Map, Value};
+ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+@@ -359,7 +359,11 @@ impl ExternalTools for ClientTools {
+         self.specs.clone()
+     }
+ 
+-    async fn call(&self, name: &str, arguments: &Map<String, Value>) -> (String, bool) {
++    async fn call(
++        &self,
++        name: &str,
++        arguments: &Map<String, Value>,
++    ) -> (String, bool, Vec<ImageData>) {
+         match self
+             .cb
+             .request(
+@@ -376,7 +380,21 @@ impl ExternalTools for ClientTools {
+                     Value::Null => r["text"].as_str().unwrap_or_default().to_string(),
+                     other => other.to_string(),
+                 };
+-                (content, r["isError"] == Value::Bool(true))
++                // The client's pictures, as `images: [{media_type, data}]`.
++                let images = r["images"]
++                    .as_array()
++                    .map(|list| {
++                        list.iter()
++                            .filter_map(|i| {
++                                Some(ImageData {
++                                    media_type: i["media_type"].as_str()?.to_string(),
++                                    data: i["data"].as_str()?.to_string(),
++                                })
++                            })
++                            .collect()
++                    })
++                    .unwrap_or_default();
++                (content, r["isError"] == Value::Bool(true), images)
+             }
+             None => (
+                 format!(
+@@ -384,6 +402,7 @@ impl ExternalTools for ClientTools {
+                     self.cb.timeout.as_secs()
+                 ),
+                 true,
++                Vec::new(),
+             ),
+         }
+     }
+diff --git a/crates/core/src/lib.rs b/crates/core/src/lib.rs
+index a93692b..b6944d5 100644
+--- a/crates/core/src/lib.rs
++++ b/crates/core/src/lib.rs
+@@ -133,8 +133,12 @@ impl Steering {
+ #[async_trait::async_trait]
+ pub trait ExternalTools: Send + Sync {
+     fn specs(&self) -> Vec<gitagent_provider::ToolSpec>;
+-    /// The result's text and whether it is an error.
+-    async fn call(&self, name: &str, arguments: &Map<String, Value>) -> (String, bool);
++    /// The result's text, whether it is an error, and its pictures.
++    async fn call(
++        &self,
++        name: &str,
++        arguments: &Map<String, Value>,
++    ) -> (String, bool, Vec<gitagent_provider::ImageData>);
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+@@ -927,10 +931,11 @@ pub async fn run(
+                             done.out
+                         } else if let Some(ext) = external {
+                             counters.inc_labelled("external_tool_calls", &run_call.name);
+-                            let (content, is_error) =
++                            let (content, is_error, images) =
+                                 ext.call(&run_call.name, &run_call.arguments).await;
+                             ToolOutput {
+                                 is_error,
++                                images,
+                                 ..error_output(content)
+                             }
+                         } else {
+diff --git a/crates/provider/src/compat.rs b/crates/provider/src/compat.rs
+index 3a665f5..7a58b1c 100644
+--- a/crates/provider/src/compat.rs
++++ b/crates/provider/src/compat.rs
+@@ -182,20 +182,34 @@ fn convert(m: &Message) -> Vec<Value> {
+                     Content::ToolResult {
+                         tool_use_id,
+                         content,
+-                        images,
+                         ..
+-                    } => {
+-                        let note = if images.is_empty() {
+-                            String::new()
+-                        } else {
+-                            "\n[images are not supported by this endpoint and were left out]".into()
+-                        };
+-                        Some(json!({"role": "tool", "tool_call_id": tool_use_id, "content": format!("{content}{note}")}))
+-                    }
++                    } => Some(json!({"role": "tool", "tool_call_id": tool_use_id, "content": content})),
+                     _ => None,
+                 })
+                 .collect();
+-            if !text.is_empty() {
++            // A tool message carries text alone, so a tool result's pictures
++            // follow the tool messages in a user message, as image parts,
++            // with the turn's text after them: one message, as roles must
++            // alternate. An endpoint that takes no pictures refuses it.
++            let pictures: Vec<Value> = m
++                .content
++                .iter()
++                .flat_map(|c| match c {
++                    Content::ToolResult { images, .. } => images.as_slice(),
++                    _ => &[],
++                })
++                .map(|i| {
++                    json!({"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", i.media_type, i.data)}})
++                })
++                .collect();
++            if !pictures.is_empty() {
++                let mut parts = vec![json!({"type": "text", "text": "The pictures the tool calls above gave."})];
++                parts.extend(pictures);
++                if !text.is_empty() {
++                    parts.push(json!({"type": "text", "text": text.join("\n")}));
++                }
++                out.push(json!({"role": "user", "content": parts}));
++            } else if !text.is_empty() {
+                 out.push(json!({"role": "user", "content": text.join("\n")}));
+             }
+             out
+diff --git a/crates/provider/src/compat/tests.rs b/crates/provider/src/compat/tests.rs
+index 49dff09..e00f1ca 100644
+--- a/crates/provider/src/compat/tests.rs
++++ b/crates/provider/src/compat/tests.rs
+@@ -1,6 +1,6 @@
+ use super::*;
+ use crate::test_server::{body_of, serve_once};
+-use crate::{CachePlan, ToolSpec};
++use crate::{CachePlan, ImageData, ToolSpec};
+ use gitagent_loader::Effort;
+ 
+ fn request(messages: Vec<Message>) -> ChatRequest {
+@@ -97,6 +97,44 @@ fn request_uses_system_tool_and_tool_result_messages() {
+     assert_eq!(body["tools"][0]["function"]["name"], "exec");
+ }
+ 
++#[test]
++fn a_tool_results_pictures_follow_it_as_a_user_message() {
++    let r = parse(&stream(), 4096).unwrap();
++    let history = vec![
++        Message::user_text("task"),
++        r.to_message(),
++        Message::tool_results(vec![
++            Content::ToolResult {
++                tool_use_id: "c1".into(),
++                content: "the screen".into(),
++                is_error: false,
++                images: vec![ImageData {
++                    media_type: "image/png".into(),
++                    data: "iVBORw0KGgo".into(),
++                }],
++            },
++            Content::Text {
++                text: "Time check".into(),
++            },
++        ]),
++    ];
++    let body = request_body(&request(history));
++    let msgs = body["messages"].as_array().unwrap();
++    assert_eq!(
++        msgs[3],
++        json!({"role": "tool", "tool_call_id": "c1", "content": "the screen"})
++    );
++    assert_eq!(
++        msgs[4],
++        json!({"role": "user", "content": [
++            {"type": "text", "text": "The pictures the tool calls above gave."},
++            {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo"}},
++            {"type": "text", "text": "Time check"}
++        ]})
++    );
++    assert_eq!(msgs.len(), 5);
++}
++
+ #[test]
+ fn text_only_and_truncated_replies() {
+     let s = [

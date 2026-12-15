@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Date sections</title>
+<style>
+  .field { display: inline-flex; border: 1px solid #888; padding: 4px 8px; font-family: monospace; }
+  [role=spinbutton] { outline: none; padding: 0 1px; }
+  [role=spinbutton]:focus { background: #def; }
+</style></head>
+<body>
+  <h1>Your details</h1>
+  <!-- A date field made of sections, as a design system's date picker
+       draws one: month, day and year are each a spin button the keys
+       type into, the focus moving on once one is full; the group they
+       sit in is the field. -->
+  <label id="dob-label">Date of birth</label>
+  <div class="field" role="group" aria-labelledby="dob-label">
+    <span class="sections" contenteditable="false">
+      <span role="spinbutton" aria-label="Month" contenteditable="true" tabindex="0" data-size="2">MM</span><span>/</span><span role="spinbutton" aria-label="Day" contenteditable="true" tabindex="-1" data-size="2">DD</span><span>/</span><span role="spinbutton" aria-label="Year" contenteditable="true" tabindex="-1" data-size="4">YYYY</span>
+    </span>
+    <input type="hidden" id="dob" value="">
+  </div>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    const parts = [...document.querySelectorAll("[role=spinbutton]")];
+    // A section's digits, once typed, are its value; those past its size
+    // go on to the next section, and the focus with them, as the design
+    // system's field moves on once a section is full.
+    // put gives section i the digits typed in it, and the next section
+    // those it cannot hold.
+    function put(i, typed) {
+      const p = parts[i];
+      const size = +p.dataset.size;
+      const digits = typed.replace(/\D/g, "");
+      p.textContent = digits.slice(0, size) || p.textContent;
+      if (digits) p.setAttribute("aria-valuenow", String(+digits.slice(0, size)));
+      const rest = digits.slice(size);
+      if (rest && parts[i + 1]) {
+        const next = parts[i + 1];
+        put(i + 1, (next.hasAttribute("aria-valuenow") && next !== document.activeElement ? "" : next.textContent.replace(/\D/g, "")) + rest);
+        next.focus();
+        getSelection().collapse(next, next.childNodes.length);
+      } else {
+        getSelection().collapse(p, p.childNodes.length);
+      }
+    }
+    for (const [i, p] of parts.entries()) {
+      p.addEventListener("focus", () => getSelection().selectAllChildren(p));
+      p.addEventListener("input", () => {
+        put(i, p.textContent);
+        document.getElementById("dob").value = parts.every((q) => q.hasAttribute("aria-valuenow")) ? parts.map((q) => q.textContent).join("/") : "";
+      });
+    }
+    // saved is the date at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(document.getElementById("dob").value);
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,422 @@
+// Tests for the agent Comm Head runs itself, in Comm Head's own loop: a step
+// taken and a chat held over its model's completions, against a pretend model service
+// that plays a script of replies.
+
+package commhead
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/open-gitagent/openskydive/internal/guard"
+	"github.com/open-gitagent/openskydive/internal/model"
+	"github.com/open-gitagent/openskydive/internal/protocol"
+	"github.com/open-gitagent/openskydive/internal/runner"
+)
+
+// modelReply is one reply of the pretend model service: words, or a tool call,
+// given after Delay.
+type modelReply struct {
+	Say   string
+	Call  string
+	Args  string
+	Delay time.Duration
+}
+
+// pretendModel answers each completion with the next reply of its script,
+// and keeps each call's body.
+type pretendModel struct {
+	mu     sync.Mutex
+	script []modelReply
+	asked  []map[string]any
+}
+
+// ServeHTTP answers one completion, for the model gpt-5.5 with the key
+// model-k3y, as Chat Completions do.
+func (p *pretendModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var body map[string]any
+	if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer model-k3y" ||
+		json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "gpt-5.5" {
+		http.Error(w, `{"detail":"bad call"}`, http.StatusBadRequest)
+		return
+	}
+	p.mu.Lock()
+	p.asked = append(p.asked, body)
+	next := modelReply{Say: "RESULT {\"status\": \"done\"}"}
+	if len(p.script) > 0 {
+		next, p.script = p.script[0], p.script[1:]
+	}
+	p.mu.Unlock()
+	select {
+	case <-time.After(next.Delay):
+	case <-r.Context().Done():
+		return
+	}
+	message := map[string]any{"role": "assistant", "content": next.Say}
+	if next.Call != "" {
+		message["content"] = nil
+		message["tool_calls"] = []any{map[string]any{"id": "call-" + next.Call, "type": "function",
+			"function": map[string]string{"name": next.Call, "arguments": next.Args}}}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": message}},
+		"usage": map[string]int{"prompt_tokens": 300, "completion_tokens": 20}})
+}
+
+// modelRig is Comm Head's own agent on a pretend driver and a pretend
+// model service, with the events it wrote.
+type modelRig struct {
+	lz     *pretendModel
+	driver *signInDriver
+	agent  *ownAgent
+	events []protocol.Event
+}
+
+// newModelRig makes one whose model service replies with script.
+func newModelRig(t *testing.T, script []modelReply) *modelRig {
+	t.Helper()
+	r := &modelRig{lz: &pretendModel{script: script}, driver: &signInDriver{}}
+	srv := httptest.NewServer(r.lz)
+	t.Cleanup(srv.Close)
+	g, err := guard.New(r.driver, guard.Rules{Sealed: map[string]string{"erp-pin": "4412-9"}, Hidden: map[string]string{"openai-api-key": "model-k3y"}},
+		func(context.Context, string, string) (protocol.Approval, error) {
+			return protocol.Approval{Decision: protocol.DecisionRefuse}, nil
+		},
+		func(e protocol.Event) (protocol.Event, error) {
+			r.events = append(r.events, e)
+			return e, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.agent = &ownAgent{client: model.OpenAI(srv.URL, "model-k3y"), model: "gpt-5.5",
+		instructions: "You are the bank's operator.",
+		tools: func(context.Context) ([]Tool, error) {
+			return []Tool{{Name: "fill_field", Description: "Types into a field.", InputSchema: json.RawMessage(`{"type":"object"}`)}, {Name: "read_screen"}}, nil
+		},
+		guard: g, limit: 10 * time.Second, idle: 100 * time.Millisecond, lg: discard, told: func() []string { return nil }}
+	return r
+}
+
+// TestAStepIsTakenInItsOwnLoop checks that Comm Head's own agent asks
+// its model with the definition's instructions and the step's
+// rules, offering the driver's tools; that a call it asks for reaches the
+// driver through the guard, a sealed value swapped in, its answer going
+// back scrubbed, and a picture as an image; that what it says is a
+// message event and what it used a usage event; and that its RESULT line
+// says the step is done.
+func TestAStepIsTakenInItsOwnLoop(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"⟪erp-pin⟫"}`},
+		{Call: "read_screen", Args: `{}`},
+		{Say: "I typed the PIN, 4412-9.\nRESULT {\"status\": \"done\"}"},
+	})
+	taken, err := r.agent.Take(context.Background(), runner.Task{Row: 2, Step: "pin", Text: "Step pin of a workflow: Type the PIN."})
+	if err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	if !slices.Equal(r.driver.filled, []string{"4412-9"}) {
+		t.Errorf("the driver typed %q, want the sealed value", r.driver.filled)
+	}
+	first, _ := json.Marshal(r.lz.asked[0])
+	for _, want := range []string{"You are the bank's operator.", "Never do a step listed as still to come", "as Finish, Submit or Send", "Step pin of a workflow: Type the PIN.", `"name":"fill_field"`} {
+		if !strings.Contains(string(first), want) {
+			t.Errorf("the first call did not hold %q:\n%s", want, first)
+		}
+	}
+	last, _ := json.Marshal(r.lz.asked[2])
+	if strings.Contains(string(last), "4412-9") || !strings.Contains(string(last), `"tool_call_id":"call-fill_field"`) ||
+		!strings.Contains(string(last), "data:image/png;base64,iVBORw0KGgoPICTURE") {
+		t.Errorf("the last call:\n%s", last)
+	}
+	var kinds []string
+	for _, e := range r.events {
+		if strings.Contains(e.Text, "4412-9") {
+			t.Errorf("an event shows the PIN: %+v", e)
+		}
+		if e.Kind == protocol.KindMessage || e.Kind == protocol.KindUsage {
+			kinds = append(kinds, e.Kind)
+		}
+	}
+	if !slices.Equal(kinds, []string{protocol.KindMessage, protocol.KindUsage}) {
+		t.Errorf("events %q, want what it said, then what it used", kinds)
+	}
+	if u := r.events[len(r.events)-1].Usage; u == nil || u.InputTokens != 900 || u.Requests != 3 {
+		t.Errorf("usage %+v, want the three calls' tokens", u)
+	}
+}
+
+// TestAChatIsHeldInItsOwnLoop checks that a chat in Comm Head's own loop
+// keeps its turns in one conversation: the person's second task comes
+// after the agent's first answer, then the chat waits and ends done.
+func TestAChatIsHeldInItsOwnLoop(t *testing.T) {
+	r := newModelRig(t, []modelReply{{Say: "I opened the bank app."}, {Say: "I searched for Payroll."}})
+	told := [][]string{{"Search for Payroll."}}
+	outcome, why := r.agent.Chat(context.Background(), "Open the bank app.", func(context.Context) ([]string, error) {
+		if len(told) == 0 {
+			return nil, context.DeadlineExceeded
+		}
+		next := told[0]
+		told = told[1:]
+		return next, nil
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	second, _ := json.Marshal(r.lz.asked[1]["messages"])
+	if !strings.Contains(string(second), "Open the bank app.") || !strings.Contains(string(second), "I opened the bank app.") ||
+		!strings.Contains(string(second), "Search for Payroll.") {
+		t.Errorf("the second turn's conversation:\n%s", second)
+	}
+}
+
+// TestWhatTheAgentDidIsKeptAsARecordingKeepsIt checks that the actions the
+// agent makes are kept, in order, as a recording keeps a person's: each
+// element by what the agent's read of its window named it, a sealed value
+// as its reference, a click's button and count as it gave them; and that a
+// call the guard refused, which did nothing, is not kept.
+func TestWhatTheAgentDidIsKeptAsARecordingKeepsIt(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "read_window", Args: `{"window_id":7}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"⟪no-such-pin⟫"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"⟪erp-pin⟫"}`},
+		{Call: "click_element", Args: `{"element_token":"s1:1","button":"right","count":2}`},
+		{Call: "send_key", Args: `{"element_token":"s1:1","key":"enter"}`},
+		{Say: "Done.\nRESULT {\"status\": \"done\"}"},
+	})
+	taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."})
+	if err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	password := protocol.Target{Window: "Sign In", App: "Finance", Role: "textbox", Name: "Password"}
+	want := []protocol.Captured{
+		{Kind: protocol.CapturedSet, Target: password, Matches: 1, Value: "⟪erp-pin⟫"},
+		{Kind: protocol.CapturedClick, Target: password, Matches: 1, Button: "right", Count: 2},
+		{Kind: protocol.CapturedPress, Target: password, Matches: 1, Value: "enter"},
+	}
+	got, _ := json.Marshal(taken.Did)
+	wanted, _ := json.Marshal(want)
+	if string(got) != string(wanted) {
+		t.Errorf("the agent did\n%s\nwant\n%s", got, wanted)
+	}
+}
+
+// TestWhatTheAgentDidIsKeptWholeOrNotAtAll checks that once the agent
+// makes an action no step can say, such as keys typed with type_keys, a
+// batch, or an action on an element no read named, nothing it did for that
+// step is kept, so no fix leaves out a step the agent needed; and that the
+// next step it takes is kept afresh.
+func TestWhatTheAgentDidIsKeptWholeOrNotAtAll(t *testing.T) {
+	for _, unsaid := range []modelReply{
+		{Call: "type_keys", Args: `{"element_token":"s1:1","text":"x"}`},
+		{Call: "run_batch", Args: `{"steps":[{"tool":"click_element","args":{"element_token":"s1:1"}}]}`},
+		{Call: "fill_field", Args: `{"element_token":"s9:9","value":"x"}`},
+		{Call: "click_element", Args: `{"element_token":"s1:1","modifiers":["ctrl"]}`},
+	} {
+		r := newModelRig(t, []modelReply{
+			{Call: "read_window", Args: `{"window_id":7}`},
+			{Call: "fill_field", Args: `{"element_token":"s1:1","value":"⟪erp-pin⟫"}`},
+			unsaid,
+			{Call: "send_key", Args: `{"element_token":"s1:1","key":"enter"}`},
+			{Say: "RESULT {\"status\": \"done\"}"},
+			{Call: "read_window", Args: `{"window_id":7}`},
+			{Call: "send_key", Args: `{"element_token":"s1:1","key":"tab"}`},
+			{Say: "RESULT {\"status\": \"done\"}"},
+		})
+		taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."})
+		if err != nil || !taken.Done || taken.Did != nil {
+			t.Errorf("after %s: taken %+v, %v; want done, with nothing kept", unsaid.Call, taken, err)
+		}
+		taken, err = r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "next", Text: "Step next: Go on."})
+		if err != nil || len(taken.Did) != 1 || taken.Did[0].Value != "tab" {
+			t.Errorf("the next step, after %s: taken %+v, %v", unsaid.Call, taken, err)
+		}
+	}
+}
+
+// TestALongConversationKeepsItsLastPictureAndItsNewestToolAnswers checks
+// that Comm Head's own loop sends each completion the newest picture alone, and
+// the tools' answers only as far back as its budget for them, an older
+// answer then saying it was left out, so a long turn or chat does not
+// grow until the model refuses it.
+func TestALongConversationKeepsItsLastPictureAndItsNewestToolAnswers(t *testing.T) {
+	was := keptToolText
+	keptToolText = 10
+	t.Cleanup(func() { keptToolText = was })
+	r := newModelRig(t, []modelReply{
+		{Call: "read_screen", Args: `{}`},
+		{Call: "read_screen", Args: `{}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"a"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"b"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"c"}`},
+		{Say: "RESULT {\"status\": \"done\"}"},
+	})
+	if taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	last, _ := json.Marshal(r.lz.asked[len(r.lz.asked)-1]["messages"])
+	if n := strings.Count(string(last), "data:image/png"); n != 1 {
+		t.Errorf("the last call sent %d pictures, want the newest alone:\n%s", n, last)
+	}
+	if !strings.Contains(string(last), leftOut) || !strings.Contains(string(last), `"content":"done","role":"tool","tool_call_id":"call-fill_field"`) {
+		t.Errorf("the last call's tool answers:\n%s", last)
+	}
+	if first, _ := json.Marshal(r.lz.asked[2]["messages"]); strings.Count(string(first), "data:image/png") != 1 {
+		t.Errorf("the picture was not sent while it was the newest:\n%s", first)
+	}
+}
+
+// TestTheOwnLoopAnswersACallItCannotMake checks that a call whose
+// arguments are not JSON, and a call of a tool the driver does not have,
+// go back to the agent as failed calls saying why, the second recorded as
+// refused, and the step goes on.
+func TestTheOwnLoopAnswersACallItCannotMake(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":`},
+		{Call: "format_disk", Args: `{}`},
+		{Say: "RESULT {\"status\": \"done\"}"},
+	})
+	if taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	last, _ := json.Marshal(r.lz.asked[2]["messages"])
+	for _, want := range []string{"The call failed: the arguments are not a JSON object", "The call failed: refused by the guard: format_disk is not one of the driver's tools"} {
+		if !strings.Contains(string(last), want) {
+			t.Errorf("the agent was not told %q:\n%s", want, last)
+		}
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
+		return e.Kind == protocol.KindToolCall && e.Tool == "format_disk" && e.Decision == protocol.DecisionRefuse
+	}) {
+		t.Errorf("the refused call is not recorded: %+v", r.events)
+	}
+	if len(r.driver.filled) != 0 {
+		t.Errorf("the driver was called: %q", r.driver.filled)
+	}
+}
+
+// TestTheOwnLoopStopsAModelThatNeverAnswers checks that a model that
+// keeps calling tools is stopped after maxRounds completions, saying so.
+func TestTheOwnLoopStopsAModelThatNeverAnswers(t *testing.T) {
+	script := make([]modelReply, maxRounds+1)
+	for i := range script {
+		script[i] = modelReply{Call: "find_windows", Args: `{}`}
+	}
+	r := newModelRig(t, script)
+	_, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."})
+	if err == nil || !strings.Contains(err.Error(), "called tools 60 times without an answer") || len(r.lz.asked) != maxRounds {
+		t.Errorf("after %d completions: %v", len(r.lz.asked), err)
+	}
+}
+
+// TestTheOwnLoopStopsAStepPastItsLimit checks that a step whose model
+// is still thinking past the step's limit is stopped, saying so.
+func TestTheOwnLoopStopsAStepPastItsLimit(t *testing.T) {
+	r := newModelRig(t, []modelReply{{Say: "RESULT {\"status\": \"done\"}", Delay: 5 * time.Second}})
+	r.agent.limit = 200 * time.Millisecond
+	start := time.Now()
+	_, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."})
+	if err == nil || !strings.Contains(err.Error(), "the agent ran past its 200ms") || time.Since(start) > 3*time.Second {
+		t.Errorf("after %s: %v", time.Since(start), err)
+	}
+}
+
+// TestAPersonStopsTheAgentsTaskInItsOwnLoop checks that a person's stop
+// of a chat's task in Comm Head's own loop refuses the agent's next call, writes
+// task_stopped, ends the turn there, and leaves the chat waiting for the
+// person's next task, as in gitagent.
+func TestAPersonStopsTheAgentsTaskInItsOwnLoop(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"first"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"second"}`},
+		{Say: "I stopped."},
+	})
+	calls := 0
+	r.agent.stopAsked = func() bool { calls++; return calls == 2 }
+	outcome, why := r.agent.Chat(context.Background(), "Fill the form.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded // the person says nothing more
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if !slices.Equal(r.driver.filled, []string{"first"}) {
+		t.Errorf("the driver typed %q, want the first value alone", r.driver.filled)
+	}
+	var kinds []string
+	for _, e := range r.events {
+		if e.Kind == protocol.KindTaskStopped || e.Kind == protocol.KindAgentWaiting {
+			kinds = append(kinds, e.Kind)
+		}
+	}
+	if !slices.Equal(kinds, []string{protocol.KindTaskStopped, protocol.KindAgentWaiting}) {
+		t.Errorf("events %q, want the stop, then the chat waiting", kinds)
+	}
+	// The turn ends at the stop: the model is not asked again until the next task.
+	if len(r.lz.asked) != 2 {
+		t.Errorf("the model was asked %d times, want 2", len(r.lz.asked))
+	}
+}
+
+// TestTheModelsKeyStaysInTheOwnLoop checks that the model's key, should the
+// model ever say it, is in no event.
+func TestTheModelsKeyStaysInTheOwnLoop(t *testing.T) {
+	r := newModelRig(t, []modelReply{{Say: "My key is model-k3y.\nRESULT {\"status\": \"done\"}"}})
+	if _, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range r.events {
+		if strings.Contains(e.Text, "model-k3y") {
+			t.Errorf("an event shows the key: %+v", e)
+		}
+	}
+}
+
+// TestTimeWaitedForAPersonIsNotPartOfATasksLimit checks that a chat's
+// task waiting for a person's approval longer than the task may take is
+// not stopped for it: only the agent's own time counts, the time the
+// session waited (waited) left out.
+func TestTimeWaitedForAPersonIsNotPartOfATasksLimit(t *testing.T) {
+	was := turnLimit
+	turnLimit = 300 * time.Millisecond
+	t.Cleanup(func() { turnLimit = was })
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_file_path", Args: `{"element_token":"s1:1","path":"C:\\Reports\\q3.pdf"}`},
+		{Say: "I chose the report."},
+	})
+	// The session counts the wait going on, as Session.Waited does.
+	var mu sync.Mutex
+	var asked time.Time
+	g, err := guard.New(r.driver, guard.Rules{PermissionMode: protocol.PermissionAsk},
+		func(context.Context, string, string) (protocol.Approval, error) {
+			mu.Lock()
+			asked = time.Now()
+			mu.Unlock()
+			time.Sleep(600 * time.Millisecond) // the person takes their time
+			return protocol.Approval{Decision: protocol.DecisionApprove}, nil
+		},
+		func(e protocol.Event) (protocol.Event, error) { return e, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.agent.guard = g.Agent()
+	r.agent.waited = func() time.Duration {
+		mu.Lock()
+		defer mu.Unlock()
+		if asked.IsZero() {
+			return 0
+		}
+		return min(time.Since(asked), 600*time.Millisecond)
+	}
+	outcome, why := r.agent.Chat(context.Background(), "Upload the report.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded // the person says nothing more
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Errorf("the chat ended %s: %s", outcome, why)
+	}
+}

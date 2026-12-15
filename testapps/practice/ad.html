@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: an ad</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Newsletter</h1>
+  <!-- A form with an ad beside it, sponsored and another each time the
+       page loads, and an ad in a frame: neither is ever a step. -->
+  <form aria-label="Newsletter" onsubmit="return false">
+    <p><label for="reader">Reader</label> <input id="reader"></p>
+    <div class="tile"><span>Sponsored</span> <a id="ad" href="https://ad.doubleclick.net/click"></a></div>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <iframe title="Advertisement" width="300" height="60" srcdoc="<a href='https://ad.doubleclick.net/click' onclick='return false'>A frame's ad</a>"></iframe>
+  <script>
+    const ADS = ["Diversify Smart", "Fly for less", "A better mattress", "Learn to sail"];
+    const ad = document.getElementById("ad");
+    ad.textContent = ADS[Math.floor(Math.random() * ADS.length)];
+    ad.onclick = (e) => e.preventDefault();
+    // saved is every reader saved, in order; a save empties the box.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(document.getElementById("reader").value);
+      document.getElementById("reader").value = "";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+name: A value named without its root
+system: windows
+inputs:
+  - {name: company, type: text}
+steps:
+  - id: company
+    action: Type the company.
+    set:
+      window: Finance
+      role: textbox
+      name: Company
+      value: ${{ company }}

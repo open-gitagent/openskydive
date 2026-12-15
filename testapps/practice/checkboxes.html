@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: checkboxes</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Hobbies</h1>
+  <!-- A group of boxes to tick. A save leaves them as they are, as most
+       forms do: a second row then starts with the first row's box ticked. -->
+  <form onsubmit="return false">
+    <fieldset>
+      <legend>Hobbies</legend>
+      <label><input type="checkbox" value="Sports"> Sports</label>
+      <label><input type="checkbox" value="Reading"> Reading</label>
+      <label><input type="checkbox" value="Music"> Music</label>
+    </fieldset>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    // saved is the boxes ticked at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push([...document.querySelectorAll("input:checked")].map((b) => b.value).join(", "));
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

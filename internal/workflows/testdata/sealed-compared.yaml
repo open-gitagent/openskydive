@@ -1,0 +1,13 @@
+name: A sealed value compared
+system: windows
+inputs:
+  - {name: approver_pin, type: sealed}
+steps:
+  - id: default-pin
+    action: Change the PIN when it is still the default.
+    if:
+      when: ${{ inputs.approver_pin == '0000' }}
+      then:
+        - id: change-pin
+          action: Open the PIN settings.
+          click: {window: Finance, role: button, name: Change PIN}

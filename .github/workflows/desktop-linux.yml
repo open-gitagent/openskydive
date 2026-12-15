@@ -1,0 +1,53 @@
+# The Linux driver's real-desktop test opens real apps (a GTK window and
+# Chromium), acts on them through the driver's tools and reads each effect
+# back, so it needs an X desktop with a window manager and the
+# accessibility bus. make desktop-linux brings one up in Docker and runs the
+# test there, so the runner itself needs only Go and Docker. The browser
+# extension's test runs the runner's own Chrome, headless, with the
+# extension loaded and the driver's program as its host.
+name: desktop on Linux
+
+on:
+  pull_request:
+    paths:
+      - "internal/desktop/**"
+      - "internal/protocol/**"
+      - "cmd/desktop-driver/**"
+      - "extension/**"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/desktop-linux.yml"
+  push:
+    branches: [main]
+    paths:
+      - "internal/desktop/**"
+      - "internal/protocol/**"
+      - "cmd/desktop-driver/**"
+      - "extension/**"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/desktop-linux.yml"
+  workflow_dispatch:
+
+# The token each job is given reads the repository and nothing more: no
+# job writes to it, and none uses a secret.
+permissions:
+  contents: read
+
+jobs:
+  real-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Unit tests
+        run: go test -count=1 ./internal/desktop/... ./cmd/desktop-driver
+      - name: The browser extension, in Chrome
+        run: DRIVER_TEST_BROWSER=1 go test -count=1 -run Chrome -v ./internal/desktop/browser
+      - name: Real-desktop test
+        run: make desktop-linux

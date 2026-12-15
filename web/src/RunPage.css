@@ -1,0 +1,677 @@
+/* A run's page: its head, then its timeline beside a side panel, filling
+   the screen below the bar, each scrolling on its own. Below 960px the
+   side panel goes under the timeline and the page scrolls. Every rule
+   starts at .run-page, as styles.css loads after this file. */
+
+/* A run's page is a workspace of two panes, so it takes the window's whole
+   width, for the side panel's screen to grow on a wide one. */
+main.run-page {
+  max-width: none;
+  height: calc(100dvh - var(--bar));
+  padding: 16px var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The run's head is one line, as a workspace's, so the panes get the
+   height: back to the runs, its name, its state, where and how it runs,
+   and the side panel's switch. Where and how gives way first. */
+.run-page .run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 36px;
+}
+
+.run-page .run-head h1 {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.run-page .run-head-sep {
+  color: var(--ink-faint);
+}
+
+.run-page .run-head-meta {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The side panel's width is the person's, set by dragging the bar between
+   it and the run's pane (--run-side); the bar takes the gap's place. A
+   width kept from a wider window is narrowed here, so the run's pane keeps
+   its 360px. */
+.run-page .run-body {
+  flex: 1 1 auto;
+  min-height: 420px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px min(var(--run-side, 520px), calc(100% - 376px));
+}
+
+.run-page .run-resize {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.run-page .run-resize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 4px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transform: translateY(-50%);
+}
+
+.run-page .run-resize:hover::after,
+.run-page .run-resize:focus-visible::after {
+  background: var(--accent);
+}
+
+.run-page .run-body.no-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.run-page .run-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The timeline: it scrolls between the pane's top and the steer bar. */
+.run-page .run-follow {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.run-page .run-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.run-page .run-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+}
+
+.run-page .run-parts {
+  display: grid;
+  gap: 2px;
+}
+
+.run-page .run-part {
+  border-radius: 4px;
+}
+
+/* The part playing is marked in orange, as where the run is. */
+.run-page .run-part.live {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.run-page .run-part-head {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 4px 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+
+.run-page .run-part-head:hover {
+  background: var(--sunk);
+}
+
+.run-page .run-part-head .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-faint);
+  transition: transform 0.15s ease;
+}
+
+.run-page .run-part-head[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.run-page .run-part-cells {
+  display: grid;
+  min-width: 0;
+}
+
+.run-page .run-part-cells > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-page .run-part-body {
+  display: grid;
+  gap: 4px;
+  padding: 0 12px 12px 40px;
+}
+
+/* A step as it played: its mark, words, id and time on one line, then
+   what happened inside it, quieter and indented. */
+.run-page .run-steps {
+  display: grid;
+}
+
+.run-page .run-step {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.run-page .run-step-line {
+  display: grid;
+  grid-template-columns: 20px 14px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
+/* A step's number, as the outline numbers it, in digits of one width. */
+.run-page .run-step-n {
+  padding-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The step playing now stands out; a step not played yet is quiet. */
+.run-page .run-step.now {
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.run-page .run-step.pending .run-step-words {
+  color: var(--ink-faint);
+}
+
+/* How a step was done when not as named, under its words. */
+.run-page .run-step-how {
+  display: block;
+}
+
+/* A step's actions in plain words, and the raw calls a click further. */
+.run-page .run-actions {
+  display: grid;
+  gap: 4px;
+  margin-left: 54px;
+  justify-items: start;
+}
+
+.run-page .run-actions li {
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-raw {
+  max-width: 100%;
+  max-height: 240px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-mark {
+  height: 1lh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.run-page .run-step-words {
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-step-when {
+  display: inline-flex;
+  gap: 8px;
+  padding-top: 4px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.run-page .run-step-when code {
+  font-size: 11px;
+}
+
+.run-page .run-note {
+  margin-left: 24px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-note.problem {
+  color: var(--bad);
+}
+
+/* What the screen showed when a step failed: folded until asked for, its
+   lines kept as they are and scrolled when wide or long. */
+.run-page .run-seen summary {
+  cursor: pointer;
+}
+
+.run-page .run-seen pre {
+  margin: 6px 0 0;
+  max-height: 260px;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.run-page .run-said {
+  padding-left: 10px;
+  box-shadow: inset 2px 0 0 var(--line-strong);
+  white-space: pre-wrap;
+}
+
+.run-page .run-calls {
+  margin-left: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-calls code {
+  font-size: 12px;
+}
+
+.run-page .run-calls .problem {
+  color: var(--bad);
+}
+
+/* The steer bar stays under the timeline: the controls while the run
+   plays, how it ended once it has. */
+.run-page .steer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.run-page .steer-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.run-page .steer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A chat's Save as workflow, asking the workflow's name. */
+.run-page .save-chat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.run-page .steer .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* The side panel: its tabs on top, the tab's content scrolling below. */
+.run-page .run-side .tabs {
+  flex: none;
+  padding: 0 16px;
+}
+
+.run-page .run-side-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.run-page .run-side th,
+.run-page .run-side td {
+  padding: 8px 10px;
+}
+
+/* A row's reason sits under it, as one entry with it. */
+.run-page .run-side tr.run-has-why td {
+  padding-bottom: 2px;
+  box-shadow: none;
+}
+
+.run-page .run-side tr.run-why td {
+  padding-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-side .stat .figure {
+  font-size: 28px;
+}
+
+.run-page .run-time {
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.run-page .run-cut {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.run-page .run-entries li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+}
+
+.run-page .run-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.run-page .run-failed-most {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  main.run-page {
+    height: auto;
+  }
+  .run-page .run-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+  }
+  .run-page .run-resize {
+    display: none;
+  }
+  .run-page .run-main {
+    max-height: min(75vh, 720px);
+  }
+  .run-page .run-side-body {
+    overflow: visible;
+  }
+}
+
+/* A phone: a part's cells take a line under its title and status, and a
+   step's id and time go under its words. */
+@media (max-width: 640px) {
+  .run-page .run-scroll {
+    padding: 8px;
+  }
+  .run-page .run-part-head {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    padding: 10px 8px;
+  }
+  .run-page .run-part-head > .icon,
+  .run-page .run-part-head > .label,
+  .run-page .run-part-head > .status {
+    grid-row: 1;
+  }
+  .run-page .run-part-cells {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .run-page .run-part-body {
+    padding: 0 8px 12px 16px;
+  }
+  .run-page .run-step-line {
+    grid-template-columns: 20px 14px minmax(0, 1fr);
+  }
+  .run-page .run-step-when {
+    grid-column: 3;
+    padding-top: 0;
+  }
+  .run-page .run-actions {
+    margin-left: 24px;
+  }
+}
+
+/* The box where a person tells the run's agent something, under the steer
+   bar's controls, across the bar's whole width. */
+.run-page .steer-tell {
+  flex-basis: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.run-page .steer-tell input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A chat, as a transcript: the person's words on the right in the sunk
+   colour, the agent's on the left on the card, each with who and when;
+   each action of the agent's a card of its own that opens on what came
+   back. It scrolls between the pane's top and the message box, as the
+   timeline does. */
+.run-page .chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.run-page .chat-says {
+  display: grid;
+  gap: 4px;
+  max-width: min(80%, 680px);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.run-page .chat-says p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* An agent's reply, its markdown read (Reply.tsx): lists marked and
+   indented, as the page's lists are otherwise bare. */
+.run-page .reply {
+  display: grid;
+  gap: 8px;
+}
+
+.run-page .reply ul,
+.run-page .reply ol {
+  display: grid;
+  gap: 2px;
+  padding-left: 20px;
+}
+
+.run-page .reply ul {
+  list-style: disc;
+}
+
+.run-page .reply ol {
+  list-style: decimal;
+}
+
+.run-page .reply pre {
+  padding: 8px 12px;
+  white-space: pre-wrap;
+}
+
+.run-page .chat-says.you {
+  align-self: flex-end;
+  background: var(--sunk);
+}
+
+.run-page .chat-says.agent {
+  align-self: flex-start;
+  background: var(--card);
+}
+
+.run-page .chat-who {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-page .chat-act {
+  align-self: stretch;
+  max-width: min(100%, 760px);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.run-page .chat-act-head {
+  width: 100%;
+  height: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 6px 10px;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+
+.run-page .chat-act-head:hover {
+  background: var(--sunk);
+}
+
+.run-page .chat-act-tool {
+  flex: none;
+}
+
+.run-page .chat-act-args {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  font-family: var(--code);
+  font-size: 12px;
+}
+
+.run-page .chat-act-result {
+  margin: 0 10px 10px;
+  max-height: 260px;
+  padding: 10px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.run-page .chat-working {
+  padding-left: 4px;
+}
+
+.run-page .chat-compose textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  resize: none;
+}
+
+/* What went wrong with the microphone beside the message box sits on a
+   line of its own under the box. */
+.run-page .chat-compose {
+  flex-wrap: wrap;
+}
+
+.run-page .speak-problem {
+  flex-basis: 100%;
+  order: 1;
+}
+
+/* The approvals a run waits for: each question with its two answers, over
+   the timeline, where the person watching sees it first. */
+.run-page .approvals {
+  flex: none;
+  gap: 12px;
+  box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--line);
+}
+
+.run-page .approval {
+  display: grid;
+  gap: 8px;
+}
+
+/* The line under a run's screen saying what is happening, coloured by how
+   it goes: playing or done, a person awaited, failed. */
+.run-page .screen-caption {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  box-shadow: inset 3px 0 0 var(--line);
+}
+
+.run-page .screen-caption.ok {
+  box-shadow: inset 3px 0 0 var(--good);
+}
+
+.run-page .screen-caption.warn {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.run-page .screen-caption.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}

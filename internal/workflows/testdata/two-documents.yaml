@@ -1,0 +1,8 @@
+name: Two documents
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+---
+name: A second workflow nobody reads

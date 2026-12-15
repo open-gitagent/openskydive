@@ -1,0 +1,10 @@
+name: A capture with a name that breaks the rule
+system: windows
+steps:
+  - id: sort-code
+    action: Keep the sort code.
+    find:
+      window: Finance
+      role: text
+      name: Sort Code
+      capture: Sort Code

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Progress</title>
+<style>
+  #track { width: 300px; height: 20px; border: 1px solid #888; }
+  #bar { height: 100%; width: 0; background: #48c; color: #fff; font-size: 12px; }
+</style></head>
+<body>
+  <h1>Upload</h1>
+  <!-- A progress bar that a press sets going, a step every tenth of a
+       second, and another press stops: the task is to stop it at 75 %. -->
+  <div id="track"><div id="bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div></div>
+  <p><button type="button" id="start">Start</button> <button type="button" id="stop">Stop</button></p>
+  <script>
+    const bar = document.getElementById("bar");
+    let value = 0;
+    let timer = 0;
+    let stopped = null;
+    // show draws the bar at its value.
+    function show() {
+      bar.setAttribute("aria-valuenow", String(value));
+      bar.style.width = value + "%";
+      bar.textContent = value + "%";
+    }
+    document.getElementById("start").onclick = () => {
+      clearInterval(timer);
+      value = 0;
+      stopped = null;
+      show();
+      timer = setInterval(() => { value = Math.min(value + 1, 100); show(); }, 100);
+    };
+    document.getElementById("stop").onclick = () => {
+      clearInterval(timer);
+      stopped = value;
+    };
+    // held says where the bar was stopped: near 75 is what the task asks.
+    function held() { return stopped === null ? "not stopped" : stopped >= 75 && stopped <= 85 ? "stopped near 75" : "stopped at " + stopped; }
+  </script>
+</body>
+</html>

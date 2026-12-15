@@ -1,0 +1,8 @@
+name: Checks after a set by value
+system: windows
+steps:
+  - id: supplier
+    action: Type the supplier.
+    set: {window: Finance, role: textbox, name: Supplier, value: Acme}
+    after:
+      - {role: text, name: Status, value: Saved}

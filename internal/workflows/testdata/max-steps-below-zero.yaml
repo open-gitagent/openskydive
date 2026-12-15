@@ -1,0 +1,8 @@
+name: A step limit below 0
+system: windows
+limits:
+  max_steps: -1
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

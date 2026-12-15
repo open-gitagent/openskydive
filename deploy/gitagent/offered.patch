@@ -1,0 +1,46 @@
+Runs only a tool that was offered, on gitagent v3.0.0 (commit
+6665a8577ad1777c005fde8017bc12d384f282f4).
+
+crates/core/src/lib.rs: the allow and deny lists (allowedTools,
+replaceBuiltinTools) shaped only the tools offered to the model; a call
+naming another tool still ran, so a model that named exec, read_file or
+write_file ran gitagent's own shell and file tools, though Comm Head
+offers only the driver's. Such a call now gets the error result gitagent
+gives a tool it does not know, "Unknown tool `exec`. Available tools:
+...", naming the tools offered, and nothing runs.
+
+diff --git a/crates/core/src/lib.rs b/crates/core/src/lib.rs
+index a93692b..ece5fd6 100644
+--- a/crates/core/src/lib.rs
++++ b/crates/core/src/lib.rs
+@@ -698,7 +698,10 @@ pub async fn run(
+                     run_call.name = n;
+                     run_call.arguments = a;
+                 }
+-                if run_call.name != gitagent_tools::SUBAGENT {
++                // A sub-agent call runs only when offered, as any call.
++                if run_call.name != gitagent_tools::SUBAGENT
++                    || !tools.iter().any(|t| t.name == call.name)
++                {
+                     continue;
+                 }
+                 match pre_hooks(
+@@ -798,6 +801,18 @@ pub async fn run(
+                 error_output(format!("Not run: the agent was halted: {r}."))
+             } else if completed {
+                 error_output("Not run: the task was already marked complete.".into())
++            } else if !tools.iter().any(|t| t.name == call.name) {
++                // Only an offered tool runs. The allow and deny lists set
++                // what is offered, and would be no limit if a call could
++                // name any tool: a model may name exec though it was not
++                // offered.
++                counters.inc("malformed_calls");
++                let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
++                error_output(format!(
++                    "Unknown tool `{}`. Available tools: {}.",
++                    call.name,
++                    names.join(", ")
++                ))
+             } else if let Some(r) = subagent_results.remove(&call.id) {
+                 counters.inc("subagent_calls");
+                 if r.partial {

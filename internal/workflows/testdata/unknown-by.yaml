@@ -1,0 +1,6 @@
+name: A value put in a way the format does not have
+system: windows
+steps:
+  - id: note
+    action: Type the note.
+    set: {window: Finance, role: textbox, name: Note, value: Paid, by: paste}

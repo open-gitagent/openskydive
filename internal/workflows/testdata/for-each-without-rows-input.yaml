@@ -1,0 +1,11 @@
+name: A for_each with no rows input
+system: windows
+steps:
+  - id: each
+    action: Go through the accounts.
+    for_each:
+      rows: accounts
+      steps:
+        - id: save
+          action: Save the form.
+          click: {window: Finance, role: button, name: Save}

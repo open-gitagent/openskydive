@@ -1,0 +1,8 @@
+name: A rows input without columns
+system: windows
+inputs:
+  - {name: accounts, type: rows}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

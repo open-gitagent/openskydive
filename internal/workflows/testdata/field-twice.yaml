@@ -1,0 +1,7 @@
+name: The system given twice
+system: windows
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}
+system: linux

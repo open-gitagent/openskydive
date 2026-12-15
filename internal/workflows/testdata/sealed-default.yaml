@@ -1,0 +1,8 @@
+name: A sealed input with a default
+system: windows
+inputs:
+  - {name: approver_pin, type: sealed, default: "4471"}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

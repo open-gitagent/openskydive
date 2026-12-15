@@ -1,0 +1,6 @@
+name: A click with a button the format does not have
+system: windows
+steps:
+  - id: back
+    action: Go back.
+    click: {window: Finance, role: button, name: Back, button: back}

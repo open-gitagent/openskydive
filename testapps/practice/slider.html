@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a slider</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Volume</h1>
+  <form aria-label="Settings" onsubmit="return false">
+    <label for="volume">Volume</label> <input type="range" id="volume" min="0" max="100" value="50" style="width: 400px">
+    <output id="shown">50</output>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    const v = document.getElementById("volume");
+    v.oninput = () => document.getElementById("shown").textContent = v.value;
+    // saved is the volume at every save.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(v.value);
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

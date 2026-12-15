@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cards</title>
+<style>
+  .grid { display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; }
+  .item { border: 1px solid #ccc; padding: 8px; }
+  .price { font-weight: bold; }
+</style></head>
+<body>
+  <h1>Products</h1>
+  <!-- Cards that are plain divs, each with the same "Add to cart": the
+       card is told by its title, a link. -->
+  <div class="grid">
+    <div class="item"><a href="#" class="title">Backpack</a><div class="desc">Carries all the things.</div><div class="price">$29.99</div><button type="button">Add to cart</button></div>
+    <div class="item"><a href="#" class="title">Bike Light</a><div class="desc">Lights the way.</div><div class="price">$9.99</div><button type="button">Add to cart</button></div>
+    <div class="item"><a href="#" class="title">Bolt T-Shirt</a><div class="desc">Soft and light.</div><div class="price">$15.99</div><button type="button">Add to cart</button></div>
+    <div class="item"><a href="#" class="title">Fleece Jacket</a><div class="desc">Warm all winter.</div><div class="price">$49.99</div><button type="button">Add to cart</button></div>
+    <div class="item"><a href="#" class="title">Onesie</a><div class="desc">For the smallest.</div><div class="price">$7.99</div><button type="button">Add to cart</button></div>
+  </div>
+  <p>Cart: <span id="cart"></span></p>
+  <p><button type="button" id="save">Check out</button></p>
+  <script>
+    // cart is what was added, in order; saved the cart at every check out.
+    let cart = [];
+    const saved = [];
+    for (const b of document.querySelectorAll(".item button")) {
+      b.onclick = () => {
+        const title = b.closest(".item").querySelector(".title").textContent;
+        if (b.textContent === "Add to cart") cart.push(title);
+        else cart = cart.filter((t) => t !== title);
+        b.textContent = b.textContent === "Add to cart" ? "Remove" : "Add to cart";
+        document.getElementById("cart").textContent = cart.join(", ");
+      };
+    }
+    document.getElementById("save").onclick = () => {
+      saved.push(cart.join(", "));
+      cart = [];
+      document.getElementById("cart").textContent = "";
+      for (const b of document.querySelectorAll(".item button")) b.textContent = "Add to cart";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

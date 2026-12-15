@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Long</title></head>
+<body>
+  <!-- A page longer than a read, as a long article or a code sample whose
+       every word is an element of its own, and a dialog the page's script
+       puts at the end of the body, over the page, as apps put their
+       dialogs and menus. -->
+  <main id="words"></main>
+  <script>
+    const words = document.getElementById("words");
+    for (let i = 0; i < 6000; i++) {
+      const w = document.createElement("span");
+      w.textContent = "word" + i + " ";
+      words.append(w);
+    }
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-label", "Cookies");
+    dialog.style.cssText = "position: fixed; top: 10px; right: 10px; background: white; padding: 8px";
+    dialog.innerHTML = '<button type="button">Accept all</button>';
+    document.body.append(dialog);
+    // A link that lays out no box of its own, around a picture fixed in a
+    // corner of the view, as a ribbon is.
+    const ribbon = document.createElement("a");
+    ribbon.href = "#source";
+    ribbon.setAttribute("aria-label", "Source code");
+    ribbon.innerHTML = '<img alt="" style="position: fixed; top: 0; left: 0; width: 40px; height: 40px; background: navy">';
+    document.body.append(ribbon);
+  </script>
+</body>
+</html>

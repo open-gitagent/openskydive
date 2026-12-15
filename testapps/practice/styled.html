@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: styled boxes</title>
+<link rel="stylesheet" href="practice.css">
+<style>
+  /* A box and a radio as a styled form draws them: the input itself
+     hidden under its row, seen through nothing; its label draws a box of
+     its own, and a press on the label is what turns the input. */
+  .custom-control { position: relative; background: #fff; margin: 4px 0; min-height: 20px; }
+  .custom-control-input { position: absolute; left: 0; top: 0; width: 16px; height: 16px; opacity: 0; z-index: -1; }
+  .custom-control-label { margin-left: 24px; cursor: pointer; }
+  .custom-control-label::before { content: ""; display: inline-block; width: 12px; height: 12px; border: 1px solid #555; margin-right: 6px; }
+  .custom-control-input:checked + .custom-control-label::before { background: #2563eb; }
+</style></head>
+<body>
+  <h1>Student</h1>
+  <form aria-label="Student" onsubmit="return false">
+    <fieldset>
+      <legend>Hobbies</legend>
+      <div class="custom-control"><input type="checkbox" id="hobbies-checkbox-1" class="custom-control-input" value="Sports"><label for="hobbies-checkbox-1" class="custom-control-label">Sports</label></div>
+      <div class="custom-control"><input type="checkbox" id="hobbies-checkbox-2" class="custom-control-input" value="Reading"><label for="hobbies-checkbox-2" class="custom-control-label">Reading</label></div>
+      <div class="custom-control"><input type="checkbox" id="hobbies-checkbox-3" class="custom-control-input" value="Music"><label for="hobbies-checkbox-3" class="custom-control-label">Music</label></div>
+    </fieldset>
+    <fieldset>
+      <legend>Gender</legend>
+      <div class="custom-control"><input type="radio" name="gender" id="gender-radio-1" class="custom-control-input" value="Male"><label for="gender-radio-1" class="custom-control-label">Male</label></div>
+      <div class="custom-control"><input type="radio" name="gender" id="gender-radio-2" class="custom-control-input" value="Female"><label for="gender-radio-2" class="custom-control-label">Female</label></div>
+      <div class="custom-control"><input type="radio" name="gender" id="gender-radio-3" class="custom-control-input" value="Other"><label for="gender-radio-3" class="custom-control-label">Other</label></div>
+    </fieldset>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    // saved is the hobbies ticked and the gender chosen at every save, in
+    // order; a save leaves them as they are, as most forms do.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(
+      [...document.querySelectorAll("input[type=checkbox]:checked")].map((b) => b.value).join(", ") + " | " +
+      (document.querySelector("input[type=radio]:checked")?.value ?? ""));
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

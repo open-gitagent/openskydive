@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a calendar</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Date of birth</h1>
+  <!-- A date picker as react-datepicker draws one: no ids, a month and a
+       year list in the calendar, which lies over what is below it. -->
+  <form aria-label="Birth" onsubmit="return false">
+    <div class="picker">
+      <label>Date of Birth <span class="react-datepicker__input-container"><input placeholder="d Mon yyyy" autocomplete="off"></span></label>
+      <div class="react-datepicker hidden">
+        <select class="react-datepicker__month-select"></select>
+        <select class="react-datepicker__year-select"></select>
+        <div class="react-datepicker__month"></div>
+      </div>
+    </div>
+    <p><button type="button" class="save">Save</button></p>
+  </form>
+  <script>
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const field = document.querySelector(".picker input");
+    const cal = document.querySelector(".react-datepicker");
+    const [month, year] = cal.querySelectorAll("select");
+    NAMES.forEach((n, i) => month.add(new Option(n, i)));
+    for (let y = 1980; y <= 2030; y++) year.add(new Option(y, y));
+    year.value = 2026;
+    for (let d = 1; d <= 31; d++) {
+      const day = document.createElement("div");
+      day.className = "react-datepicker__day";
+      day.setAttribute("role", "option");
+      day.textContent = d;
+      day.onclick = () => {
+        field.value = `${d} ${MONTHS[month.value]} ${year.value}`;
+        cal.classList.add("hidden");
+      };
+      cal.querySelector(".react-datepicker__month").append(day);
+    }
+    field.onmousedown = () => cal.classList.remove("hidden");
+    field.onkeydown = (e) => (e.key === "Escape" || e.key === "Tab" || e.key === "Enter") && cal.classList.add("hidden");
+    // A press outside the picker closes its calendar, as the widget does.
+    document.addEventListener("mousedown", (e) => !e.target.closest(".picker") && cal.classList.add("hidden"));
+    // saved is every date saved, in order: what the page ended holding.
+    const saved = [];
+    document.querySelector(".save").onclick = () => saved.push(field.value);
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: look-alikes</title>
+<link rel="stylesheet" href="practice.css">
+<style>.toggle { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; cursor: pointer; }</style></head>
+<body>
+  <h1>Lists</h1>
+  <!-- Elements alike: two boxes with no names, three Delete buttons, and
+       bare toggles with no words, told apart by where they sit. -->
+  <form id="boxes" onsubmit="return false"><input type="checkbox"> one <input type="checkbox"> two <input type="checkbox"> three</form>
+  <ul id="items" aria-label="Items">
+    <li>Apples <button type="button">Delete</button></li>
+    <li>Pears <button type="button">Delete</button></li>
+    <li>Plums <button type="button">Delete</button></li>
+  </ul>
+  <div role="tree" aria-label="Folders">
+    <div role="treeitem" aria-label="Home"><span class="toggle"></span> Home <div class="kids hidden"><div role="treeitem" aria-label="Notes">Notes</div></div></div>
+  </div>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    for (const b of document.querySelectorAll("#items button")) b.onclick = () => b.closest("li").remove();
+    document.querySelector(".toggle").onclick = () => document.querySelector(".kids").classList.toggle("hidden");
+    // saved is, at every save, the boxes ticked, the items left and
+    // whether the folder is open.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push([
+      [...document.querySelectorAll("#boxes input")].map((b, i) => b.checked ? i + 1 : "").join(""),
+      [...document.querySelectorAll("#items li")].map((l) => l.firstChild.textContent.trim()).join(","),
+      document.querySelector(".kids").classList.contains("hidden") ? "closed" : "open",
+    ].join(" | "));
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

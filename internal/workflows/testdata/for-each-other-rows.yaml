@@ -1,0 +1,13 @@
+name: A for_each over rows the workflow does not have
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [supplier]}
+steps:
+  - id: each
+    action: Go through the payees.
+    for_each:
+      rows: payees
+      steps:
+        - id: save
+          action: Save the form.
+          click: {window: Finance, role: button, name: Save}

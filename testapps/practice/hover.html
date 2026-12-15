@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a hover</title>
+<link rel="stylesheet" href="practice.css">
+<style>
+  /* Each card shows its link only while the pointer is over it. */
+  .card { display: inline-block; width: 160px; height: 90px; margin: 8px; border: 1px solid #999; position: relative; }
+  .card .reveal { display: none; position: absolute; bottom: 8px; left: 8px; }
+  .card:hover .reveal { display: block; }
+</style></head>
+<body>
+  <h1>Team</h1>
+  <div class="card" aria-label="Asha"><span>Asha</span><div class="reveal"><a href="#" class="open" data-who="Asha">Open profile</a></div></div>
+  <div class="card" aria-label="Bilal"><span>Bilal</span><div class="reveal"><a href="#" class="open" data-who="Bilal">Open profile</a></div></div>
+  <div class="card" aria-label="Chen"><span>Chen</span><div class="reveal"><a href="#" class="open" data-who="Chen">Open profile</a></div></div>
+  <p>Opened: <span id="opened"></span></p>
+  <script>
+    // opened is every profile opened, in order.
+    const opened = [];
+    for (const a of document.querySelectorAll(".open")) {
+      a.onclick = (e) => { e.preventDefault(); opened.push(a.dataset.who); document.getElementById("opened").textContent = a.dataset.who; };
+    }
+    function held() { return opened.join("; "); }
+  </script>
+</body>
+</html>

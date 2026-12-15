@@ -1,0 +1,10 @@
+name: A for_each with no steps
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [supplier]}
+steps:
+  - id: each
+    action: Go through the accounts.
+    for_each:
+      rows: accounts
+      steps: []

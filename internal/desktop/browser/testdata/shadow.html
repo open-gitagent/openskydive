@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Shadow</title></head>
+<body>
+  <!-- Custom elements that keep their parts in closed shadow roots, which
+       the page's other scripts cannot reach: a payment form, a button in
+       a closed root inside an open one, and a button in a closed root in
+       a frame of the page's own site. The page keeps each closed
+       root on its window only so the test can find where its parts are. -->
+  <pay-form></pay-form>
+  <outer-box></outer-box>
+  <iframe id="frame" title="Embedded" srcdoc="<!doctype html><title>Embedded page</title><body><script>document.body.attachShadow({ mode: 'closed' }).innerHTML = '<button>Framed</button>';</script>"></iframe>
+  <p id="status"></p>
+  <script>
+    customElements.define("pay-form", class extends HTMLElement {
+      constructor() {
+        super();
+        const root = this.attachShadow({ mode: "closed" });
+        root.innerHTML = '<label for="holder">Card holder</label> <input id="holder"> <button type="button">Pay now</button>';
+        root.querySelector("button").addEventListener("click", () => {
+          document.getElementById("status").textContent = "paid " + root.querySelector("input").value;
+        });
+        window.payRoot = root;
+      }
+    });
+    customElements.define("outer-box", class extends HTMLElement {
+      constructor() {
+        super();
+        const open = this.attachShadow({ mode: "open" });
+        open.innerHTML = "<div></div>";
+        const closed = open.firstChild.attachShadow({ mode: "closed" });
+        closed.innerHTML = '<button type="button">Deep inside</button>';
+        window.deepRoot = closed;
+      }
+    });
+  </script>
+</body>
+</html>

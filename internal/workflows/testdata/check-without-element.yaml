@@ -1,0 +1,8 @@
+name: A check with no element
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+    expect:
+      - {window: Finance, value: Acme}

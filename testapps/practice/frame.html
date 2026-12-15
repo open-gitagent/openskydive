@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a frame</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Note</h1>
+  <!-- An editor in a frame of the page's own site, as a rich text editor
+       draws one. -->
+  <iframe id="editor" title="Note editor" width="420" height="120" src="frame-editor.html"></iframe>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    // saved is the note at every save; a save empties it.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      const body = document.getElementById("editor").contentDocument.body;
+      saved.push(body.innerText.trim());
+      body.innerHTML = "";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

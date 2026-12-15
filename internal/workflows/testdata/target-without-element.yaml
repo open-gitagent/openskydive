@@ -1,0 +1,6 @@
+name: A target with no element
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance}

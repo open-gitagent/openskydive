@@ -1,0 +1,28 @@
+name: A guide too long to read
+system: windows
+steps:
+  - id: submit
+    action: Submit the form.
+    guide: >-
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+      Check every field against the request before you submit.
+    click: {window: Finance, role: button, name: Submit}

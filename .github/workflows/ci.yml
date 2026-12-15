@@ -1,0 +1,88 @@
+# Checks every change on the systems the code runs on: make check on Linux
+# and macOS, the Console's page among it, and the same build, vet,
+# staticcheck and race tests on Windows, whose runner has a C compiler for
+# -race but no make.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The token each job is given reads the repository and nothing more: no
+# job writes to it, and none uses a secret.
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
+      - run: make check
+
+  # The packages: the Linux one installed, started and removed
+  # on an X desktop in Docker, and the Console's image started with
+  # Postgres from its compose file.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: make package-test-linux VERSION=ci
+      - run: make console-image-test
+
+  # The store's tests on Postgres, which a Linux runner can give as a
+  # service; every other job runs them on the store in memory alone.
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      CONSOLE_TEST_POSTGRES: postgres://postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race -count=1 -v -run . ./internal/store
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
+      - run: go build ./...
+      - run: go vet ./...
+      - run: staticcheck ./...
+      - run: go test -race -count=1 ./...

@@ -1,0 +1,12 @@
+name: An input the workflow does not have
+system: windows
+inputs:
+  - {name: company, type: text}
+steps:
+  - id: region
+    action: Type the region.
+    set:
+      window: Finance
+      role: textbox
+      name: Region
+      value: ${{ inputs.region }}

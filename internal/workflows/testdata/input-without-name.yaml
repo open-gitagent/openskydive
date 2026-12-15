@@ -1,0 +1,8 @@
+name: An input without a name
+system: windows
+inputs:
+  - {type: text, default: Acme Ltd}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

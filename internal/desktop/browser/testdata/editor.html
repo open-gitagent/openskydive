@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Editor</title>
+<style>
+  #editor { border: 1px solid #888; min-height: 160px; width: 400px; padding: 4px 8px; }
+  #editor p { margin: 0 0 4px; }
+</style></head>
+<body>
+  <h1>Notes</h1>
+  <!-- A rich-text editor: its text in paragraphs, bold by the keys that
+       bold (Ctrl+B, or Command+B on a Mac), a new paragraph by Enter. -->
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes"><p>To do:</p></div>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    const editor = document.getElementById("editor");
+    document.execCommand("defaultParagraphSeparator", false, "p");
+    editor.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        document.execCommand("bold");
+      }
+    });
+    // shown is the editor's paragraphs, then its bold words.
+    function shown() {
+      const lines = [...editor.querySelectorAll("p")].map((p) => p.textContent.replace(/ /g, " ").trim()).filter(Boolean);
+      const bold = [...editor.querySelectorAll("b, strong")].map((b) => b.textContent.trim()).filter(Boolean);
+      return lines.join(" | ") + " [" + bold.join(", ") + "]";
+    }
+    // saved is the editor as it was at every save, in order; a save empties
+    // it to its first line again.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(shown());
+      editor.innerHTML = "<p>To do:</p>";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

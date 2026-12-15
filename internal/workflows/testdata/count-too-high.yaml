@@ -1,0 +1,6 @@
+name: A click of four
+system: windows
+steps:
+  - id: select-line
+    action: Select the whole line.
+    click: {window: Finance, role: textbox, name: Note, count: 4}

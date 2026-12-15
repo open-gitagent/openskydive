@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: keys</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Code</h1>
+  <!-- A field whose page listens to keys: what it keeps comes from the
+       keys pressed, not from the field's value. -->
+  <form aria-label="Code" onsubmit="return false">
+    <label for="code">Code</label> <input id="code" autocomplete="off">
+    <p id="result">You entered:</p>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    let keys = "";
+    document.getElementById("code").addEventListener("keydown", (e) => {
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) keys += e.key;
+      document.getElementById("result").textContent = "You entered: " + keys;
+    });
+    // saved is what the keys spelled at every save; a save starts again.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(keys);
+      keys = "";
+      document.getElementById("code").value = "";
+      document.getElementById("result").textContent = "You entered:";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

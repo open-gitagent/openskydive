@@ -1,0 +1,14 @@
+{
+  "build": "v0.1.0-4-g50bcb0b",
+  "protocols": [
+    3
+  ],
+  "system": "windows",
+  "driver": "running",
+  "gitagent": "stopped",
+  "vault": {
+    "kind": "azure",
+    "address": "https://acme.vault.azure.net",
+    "sign_in": "managed identity"
+  }
+}

@@ -1,0 +1,13 @@
+/* The practice pages' looks: plain, with what opens laid over the page. */
+body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; }
+.hidden { display: none; }
+.over { position: fixed; inset: 0; background: #0006; }
+.over > div { position: absolute; top: 80px; left: 80px; background: #fff; border: 1px solid #666; padding: 16px; }
+.list { border: 1px solid #999; background: #fff; max-width: 240px; }
+.list div { padding: 2px 8px; cursor: default; }
+.picker { position: relative; }
+.react-datepicker { position: absolute; top: 28px; left: 0; width: 260px; background: #fff; border: 1px solid #666; padding: 8px; z-index: 2; }
+.react-datepicker__day { display: inline-block; width: 28px; text-align: center; cursor: pointer; }
+.control { display: inline-flex; align-items: center; min-width: 220px; border: 1px solid #999; padding: 2px 6px; }
+.control input { border: 0; outline: 0; }
+.tile { border: 1px dashed #999; padding: 4px; margin: 8px 0; max-width: 300px; }

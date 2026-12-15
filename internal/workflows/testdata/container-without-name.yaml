@@ -1,0 +1,10 @@
+name: A container named by nothing
+system: windows
+steps:
+  - id: pick
+    action: Pick the bank.
+    click:
+      window: Create Bank Account
+      in: [{role: dialog, name: Bank}, {}]
+      role: radio
+      name: Select

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Slots</title></head>
+<body>
+  <!-- A design system's button, a custom element whose own button, in its
+       shadow root, shows the words the page puts in it through a slot,
+       and one that shows its slot's own words when the page puts none. -->
+  <ds-button>Save draft</ds-button>
+  <ds-button></ds-button>
+  <script>
+    customElements.define("ds-button", class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = '<button type="button"><slot>Untitled</slot></button>';
+      }
+    });
+  </script>
+</body>
+</html>

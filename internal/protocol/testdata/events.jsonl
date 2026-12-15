@@ -1,0 +1,12 @@
+{"id":1,"at":"2026-11-12T10:00:00Z","kind":"session_started","agent_version":"0.1.0","workflow_id":"wf_bank_account","workflow_version":3}
+{"id":2,"at":"2026-11-12T10:00:01Z","kind":"step_started","row":1,"step":"open"}
+{"id":3,"at":"2026-11-12T10:00:01.5Z","kind":"tool_call","row":1,"step":"open","tool":"click","input":{"element":"e12"},"decision":"allow"}
+{"id":4,"at":"2026-11-12T10:00:02Z","kind":"tool_result","row":1,"step":"open","tool":"click","text":"Clicked New."}
+{"id":5,"at":"2026-11-12T10:00:02Z","kind":"step_done","row":1,"step":"open"}
+{"id":6,"at":"2026-11-12T10:00:03Z","kind":"step_failed","row":1,"step":"bank","text":"No textbox named Bank in the Bank Account window."}
+{"id":7,"at":"2026-11-12T10:00:09Z","kind":"message","row":1,"step":"bank","text":"Typed First Bank into Bank Name."}
+{"id":8,"at":"2026-11-12T10:00:10Z","kind":"approval_asked","row":1,"step":"save","approval":"a1","text":"Save the bank account for First Bank?"}
+{"id":9,"at":"2026-11-12T10:01:30Z","kind":"approval_answered","decision":"approve","approval":"a1"}
+{"id":10,"at":"2026-11-12T10:01:31Z","kind":"usage","row":1,"step":"pin","usage":{"input_tokens":1200,"output_tokens":80,"requests":2,"cost_usd":0.0031}}
+{"id":11,"at":"2026-11-12T10:01:32Z","kind":"row_done","row":1,"outcome":"done"}
+{"id":12,"at":"2026-11-12T10:01:32Z","kind":"session_ended","outcome":"done"}

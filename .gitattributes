@@ -1,0 +1,4 @@
+# Every text file keeps LF line endings on every system: gofmt writes LF,
+# and the tests compare example files byte for byte, so a checkout that
+# turned LF into CRLF (Windows' default) would fail them.
+* text=auto eol=lf

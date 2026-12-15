@@ -1,0 +1,9 @@
+name: One input declared twice
+system: windows
+inputs:
+  - {name: company, type: text}
+  - {name: company, type: text, default: Acme Ltd}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

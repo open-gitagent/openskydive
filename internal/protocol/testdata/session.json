@@ -1,0 +1,29 @@
+{
+  "version": 3,
+  "id": "ses_7f3a9c",
+  "agent": {
+    "model": "openai:gpt-5.5",
+    "name": "operator",
+    "version": "0.1.0",
+    "files": {
+      "RULES.md": "# Rules\n\nNever submit without the check the step gives.\n",
+      "SOUL.md": "# Operator\n\nYou work the computer's apps through its tools.\n",
+      "agent.yaml": "name: operator\nversion: 0.1.0\n",
+      "memory/MEMORY.md": "The Branch lookup lists nothing until Go is pressed.\n"
+    }
+  },
+  "workflow": {
+    "id": "wf_bank_account",
+    "version": 3,
+    "file": "name: add-bank-account\nsystem: windows\nsteps:\n  - id: open\n    action: Open a new bank account.\n    click: {window: Bank Accounts, role: button, name: New}\n  - id: bank\n    action: Type the bank.\n    set: {window: Bank Account, role: textbox, name: Bank, value: \"${{ row.bank }}\"}\n"
+  },
+  "rows": [
+    {
+      "bank": "First Bank",
+      "branch": "Main Street"
+    }
+  ],
+  "permissions": [
+    "tool:computer/*"
+  ]
+}

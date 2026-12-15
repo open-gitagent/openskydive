@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Widgets</title>
+<style>.hidden { display: none; } .menu-list div { padding: 2px; } body { font: 14px sans-serif; }</style></head>
+<body>
+  <label for="state">State</label>
+  <input id="state" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="states"
+    onmousedown="document.getElementById('states').classList.remove('hidden'); this.setAttribute('aria-expanded', 'true')">
+  <ul id="states" role="listbox" class="hidden"><li role="option">Uttar Pradesh</li><li role="option">Kerala</li></ul>
+  <p>
+    <label for="city">City</label>
+    <input id="city" onmousedown="document.getElementById('cities').classList.remove('hidden')">
+    <div id="cities" class="city-menu hidden"><div role="option">Agra</div></div>
+  </p>
+  <p><label for="plain">Plain</label> <input id="plain"></p>
+  <p>
+    <label for="subject">Subjects</label>
+    <span class="subjects"><input id="subject" aria-autocomplete="list" oninput="suggest()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); pick(document.querySelector('.subjects__option--is-focused')); }"></span>
+    <span id="chosen"></span>
+    <div id="suggestions" class="subjects__menu hidden"></div>
+  </p>
+  <p>
+    <label for="dob">Date of Birth</label>
+    <span class="react-datepicker__input-container"><input id="dob" value="01 Nov 2026"
+      onmousedown="document.getElementById('cal').classList.remove('hidden')"></span>
+    <div id="cal" class="react-datepicker hidden">
+      <button type="button" id="next-month" class="react-datepicker__navigation">Next Month</button>
+      <select id="cal-month" class="react-datepicker__month-select"><option value="10">November</option><option value="7">August</option></select>
+      <select id="cal-year" class="react-datepicker__year-select"><option>2026</option><option>1990</option></select>
+      <div id="day" class="react-datepicker__day" role="option" aria-label="Choose Monday, November 23rd, 2026"
+        onclick="document.getElementById('dob').value = '23 Nov 2026'; document.getElementById('cal').classList.add('hidden')">23</div>
+    </div>
+  </p>
+  <p>
+    <label for="residence">State of residence</label>
+    <div class="rs__control" id="rs-control" onmousedown="document.getElementById('rs-menu').classList.remove('hidden')">
+      <div class="rs__value-container"><div class="rs__placeholder" id="rs-placeholder">Select...</div>
+        <div class="rs__input"><input id="residence" aria-autocomplete="list" autocomplete="off"></div></div>
+      <div class="rs__indicators"><span class="rs__indicator">v</span></div>
+    </div>
+    <div id="rs-menu" class="rs__menu hidden"><div role="option" id="up" onmousedown="document.getElementById('rs-menu').classList.add('hidden')">Uttar Pradesh</div></div>
+  </p>
+  <div role="grid" aria-label="Results"><div role="row"><div role="gridcell" id="result">Row one</div></div></div>
+  <div class="tile"><span>Sponsored</span> <a id="ad" href="https://ad.doubleclick.net/click" onclick="return false">Diversify Smart</a></div>
+  <p><button type="button" id="ok">OK</button> <a id="next" href="next.html">Next page</a> <a id="quiet" rel="noreferrer" href="next.html?slow=1">Next quietly</a></p>
+  <p>
+    <span id="vol-rail" style="display: inline-block; position: relative; width: 200px; height: 12px; background: #ccc"
+      onmousedown="event.preventDefault(); setVolume(Math.round(event.offsetX / 2))">
+      <input id="volume" type="range" aria-label="Volume" min="0" max="100" value="30"
+        style="position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden"
+        onkeydown="if (event.key.startsWith('Arrow')) { event.preventDefault(); setVolume(+this.value + (event.key === 'ArrowRight' ? 1 : -1)); }">
+    </span>
+    <span id="vol-rail-end">Volume</span>
+  </p>
+  <script>
+    const subjects = ["Computer Science", "Commerce", "Chemistry"];
+    function suggest() {
+      const typed = document.getElementById("subject").value.toLowerCase();
+      const menu = document.getElementById("suggestions");
+      menu.innerHTML = "";
+      subjects.filter((s) => typed && s.toLowerCase().startsWith(typed)).forEach((s, i) => {
+        const o = document.createElement("div");
+        o.className = "subjects__option" + (i === 0 ? " subjects__option--is-focused" : "");
+        o.textContent = s;
+        o.onmousedown = (e) => { e.preventDefault(); pick(o); };
+        menu.append(o);
+      });
+      menu.classList.toggle("hidden", !menu.children.length);
+    }
+    // setVolume moves the slider as a widget library does: its range
+    // input's value set by the page's script, which fires no event.
+    function setVolume(v) {
+      const input = document.getElementById("volume");
+      input.value = v;
+      input.focus();
+    }
+    function pick(o) {
+      if (!o) return;
+      document.getElementById("chosen").textContent += o.textContent + "; ";
+      document.getElementById("subject").value = "";
+      document.getElementById("suggestions").classList.add("hidden");
+    }
+  </script>
+</body>
+</html>

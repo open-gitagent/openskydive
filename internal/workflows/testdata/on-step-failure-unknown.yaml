@@ -1,0 +1,8 @@
+name: An unknown way to handle a failed step
+system: windows
+error_handling:
+  on_step_failure: retry
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

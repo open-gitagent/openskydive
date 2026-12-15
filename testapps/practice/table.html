@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a table</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Pick a bank</h1>
+  <!-- A table whose every row has the same button: the row is told by
+       the texts it shows. -->
+  <table>
+    <caption>Banks</caption>
+    <tr><th>Bank</th><th>Number</th><th></th></tr>
+    <tr><td>Harbor Savings Bank</td><td>1001</td><td><button type="button">Select</button></td></tr>
+    <tr><td>Example National Bank</td><td>1002</td><td><button type="button">Select</button></td></tr>
+    <tr><td>Lakeside Credit Union</td><td>1003</td><td><button type="button">Select</button></td></tr>
+  </table>
+  <p>Chosen: <span id="chosen">none</span></p>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    for (const b of document.querySelectorAll("td button")) {
+      b.onclick = () => { document.getElementById("chosen").textContent = b.closest("tr").cells[0].textContent; };
+    }
+    // saved is the bank chosen at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(document.getElementById("chosen").textContent);
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

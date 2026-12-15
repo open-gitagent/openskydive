@@ -1,0 +1,7 @@
+name: A wait too long
+system: windows
+steps:
+  - id: report
+    action: Wait for the report.
+    wait_for: {window: Report}
+    timeout: 11m

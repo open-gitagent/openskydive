@@ -1,0 +1,64 @@
+/* The runs' screen: the status tabs' counts, the filters in one row that
+   wraps on a small screen, and a run's rows as words over a thin bar,
+   which the overview shows too. */
+
+.runs-count {
+  margin-left: 8px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The search takes the room the selects leave; a flex basis wins over
+   the width every field is given. */
+.runs-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runs-filters input {
+  flex: 2 1 260px;
+}
+
+/* A select may be narrower than its longest option, so two fit side by
+   side on a phone. */
+.runs-filters select {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+}
+
+/* A run's rows: the words, then a 4px bar whose parts are as wide as
+   their counts, with a 2px gap of the card between them. */
+.row-bar {
+  display: grid;
+  gap: 6px;
+  min-width: 104px;
+  white-space: nowrap;
+}
+
+.row-bar-track {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+}
+
+.row-bar-track > span {
+  flex: 1 1 0;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.row-bar-track > .row-bar-done {
+  background: var(--good);
+}
+
+.row-bar-track > .row-bar-failed {
+  background: var(--bad);
+}
+
+/* A time stays on one line, as "04:34 PM" split in two reads badly. */
+.runs-when {
+  white-space: nowrap;
+}

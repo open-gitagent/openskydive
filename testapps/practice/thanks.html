@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a form that says thanks</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Student registration</h1>
+  <form aria-label="Student" onsubmit="return false">
+    <p><label for="first">First Name</label> <input id="first"></p>
+    <p><label for="email">Email</label> <input id="email" type="email"></p>
+    <p><button type="button" id="submit">Submit</button></p>
+  </form>
+  <div id="thanks" class="hidden over">
+    <div role="dialog" aria-label="Thanks for submitting the form">
+      <p>Thanks for submitting the form</p>
+      <p id="sent"></p>
+      <button type="button" id="close">Close</button>
+    </div>
+  </div>
+  <script>
+    // sent is every form sent, in order: what the page ended holding.
+    const sent = [];
+    document.getElementById("submit").onclick = () => {
+      const row = [document.getElementById("first").value, document.getElementById("email").value];
+      sent.push(row.join(" | "));
+      document.getElementById("sent").textContent = row.join(", ");
+      document.getElementById("thanks").classList.remove("hidden");
+    };
+    document.getElementById("close").onclick = () => document.getElementById("thanks").classList.add("hidden");
+    // held is what the page holds now, for the test that plays it.
+    function held() { return sent.join("; "); }
+  </script>
+</body>
+</html>

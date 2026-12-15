@@ -1,0 +1,14 @@
+name: An if with two conditions
+system: windows
+inputs:
+  - {name: amount, type: text}
+steps:
+  - id: listed
+    action: Large payments that are listed need approval.
+    if:
+      when: ${{ inputs.amount > 10000 }}
+      shows: {window: Payments, role: text, name: Listed}
+      then:
+        - id: approve
+          action: Ask for approval.
+          click: {window: Finance, role: button, name: Approve}

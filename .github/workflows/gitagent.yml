@@ -1,0 +1,71 @@
+# Builds gitagent, the agent harness Comm Head starts on each computer, on
+# each system it runs on, with the script make gitagent runs: the pinned
+# source with deploy/gitagent's patches applied. Each binary must start,
+# print its version, and take a step for Comm Head with its scripted model
+# (TestTheRealGitagentTakesAStep), and is kept as an artifact.
+name: gitagent
+
+on:
+  pull_request:
+    paths:
+      - "deploy/gitagent/**"
+      - "internal/commhead/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/gitagent.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/gitagent/**"
+      - "internal/commhead/**"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/gitagent.yml"
+  workflow_dispatch:
+
+# The token each job is given reads the repository and nothing more: no
+# job writes to it, and none uses a secret.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            binary: gitagent
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            binary: gitagent
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: gitagent.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    # gitagent's own rust-toolchain.toml names the same version, but also
+    # tools and targets this build does not need; the variable overrides it.
+    env:
+      RUSTUP_TOOLCHAIN: "1.99.0"
+    # Git Bash on Windows, so the one script serves every system.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
+      - run: sh deploy/gitagent/build.sh ${{ matrix.target }}
+      - run: bin/${{ matrix.binary }} --version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 -run TestTheRealGitagentTakesAStep -v ./internal/commhead
+        env:
+          COMMHEAD_TEST_GITAGENT: ${{ github.workspace }}/bin/${{ matrix.binary }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gitagent-${{ matrix.target }}
+          path: bin/${{ matrix.binary }}
+          if-no-files-found: error

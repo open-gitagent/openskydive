@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Create Bank Account</title>
+<style>
+body{font:13px Arial,sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#2b3a4a;color:#fff;padding:.6em 1.2em}header h1{font-size:18px;margin:0}
+main{padding:1em 1.2em}section.panel{background:#fff;border:1px solid #cfd6dd;padding:.8em 1em;margin-bottom:1em}
+h2{font-size:15px;margin:.2em 0 .8em}
+.field{margin:0 0 .7em}.field>label,.field>.label{display:inline-block;width:13em;text-align:right;margin-right:.6em;vertical-align:top}
+.req{color:#b00}input[type=text]{font:inherit;padding:.25em;border:1px solid #9aa5b1;width:16em}
+button{font:inherit;padding:.3em .9em;border:1px solid #7a8794;background:#eef1f4;cursor:pointer}
+button.icon{padding:.1em .35em;margin-left:.2em;vertical-align:middle}button.icon svg{width:12px;height:12px;display:block}
+.bar{display:flex;gap:.5em;align-items:center;margin:.6em 0}.bar .count{margin:0 .6em}
+ol.train{display:flex;list-style:none;padding:0;margin:.4em 0 1em;gap:0}ol.train li{padding:.4em .9em;border-bottom:3px solid #cfd6dd;color:#556}
+ol.train li[aria-current]{border-color:#2b6cb0;color:#000;font-weight:bold}
+.error{color:#b00;margin:.2em 0 0 13.6em}.errors{background:#fdecea;border:1px solid #e0a3a0;padding:.5em .8em;margin-bottom:1em}
+.popup{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:flex-start;justify-content:center;padding-top:5vh}
+.popup>div{background:#fff;border:1px solid #556;min-width:36em;max-width:52em;padding:.8em 1em;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+.popup h2{background:#e8ecf0;margin:-.8em -1em .8em;padding:.5em 1em}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #cfd6dd;padding:.25em .5em;text-align:left}th{background:#e8ecf0}
+.days{display:grid;grid-template-columns:repeat(7,2.6em);gap:.2em}
+</style></head><body>
+<header><h1>Create Bank Account</h1></header>
+<main>
+<div id="errors" class="errors" role="alert" hidden></div>
+
+<section class="panel" id="start" aria-label="Create Bank Account">
+  <div class="field"><label for="country"><span class="req" aria-hidden="true">*</span> Country</label><input type="text" id="country" aria-required="true" data-list="country"></div>
+  <div class="field"><label for="bank"><span class="req" aria-hidden="true">*</span> Bank Name</label><input type="text" id="bank" aria-required="true" data-list="bank"></div>
+  <div class="field"><label for="branch"><span class="req" aria-hidden="true">*</span> Branch Name</label><input type="text" id="branch" aria-required="true" data-list="branch"></div>
+  <div class="bar"><button type="button" id="continue">Continue</button><button type="button" class="cancel">Cancel</button></div>
+</section>
+
+<section class="panel" id="train" aria-label="Create Bank Account steps" hidden>
+  <ol class="train" aria-label="Steps">
+    <li>Account Owner and Use</li><li>Account Information</li><li>Account Controls</li><li>Account Access</li><li>Account Contact</li>
+  </ol>
+  <div class="bar">
+    <button type="button" class="cancel">Cancel</button><button type="button" id="back">Back</button>
+    <span class="count" id="count">Step 1 of 5</span>
+    <button type="button" id="next">Save and Next</button><button type="button" id="finish">Finish</button>
+  </div>
+
+  <div class="step" aria-label="Account Owner and Use">
+    <h2>Account Owner and Use</h2>
+    <div class="field"><span class="label">Bank</span><span id="show-bank"></span></div>
+    <div class="field"><span class="label">Branch</span><span id="show-branch"></span></div>
+    <div class="field"><label for="legal-entity">Legal Entity Name</label><input type="text" id="legal-entity" data-list="legal_entity"></div>
+    <fieldset class="field" style="border:0;padding:0"><legend class="label" style="float:left;width:13em;text-align:right;margin-right:.6em"><span class="req" aria-hidden="true">*</span> Account Use</legend>
+      <label><input type="checkbox" name="use" value="Payables"> Payables</label>
+      <label><input type="checkbox" name="use" value="Payroll"> Payroll</label>
+      <label><input type="checkbox" name="use" value="Receivables"> Receivables</label>
+    </fieldset>
+  </div>
+
+  <div class="step" aria-label="Account Information" hidden>
+    <h2>Account Information</h2>
+    <div class="field"><label for="account-name"><span class="req" aria-hidden="true">*</span> Account Name</label><input type="text" id="account-name" aria-required="true"></div>
+    <div class="field"><label for="alt-name">Alternate Account Name</label><input type="text" id="alt-name"></div>
+    <div class="field"><label for="account-number"><span class="req" aria-hidden="true">*</span> Account Number</label><input type="text" id="account-number" aria-required="true"></div>
+    <div class="field"><label for="check-digits">Check Digits</label><input type="text" id="check-digits"></div>
+    <div class="field"><label for="currency"><span class="req" aria-hidden="true">*</span> Currency</label><input type="text" id="currency" aria-required="true" data-list="currency"></div>
+    <div class="field"><label for="iban">IBAN</label><input type="text" id="iban"></div>
+    <div class="field"><label for="account-type">Account Type</label><input type="text" id="account-type" data-list="account_type"></div>
+    <div class="field"><label for="start-date"><span class="req" aria-hidden="true">*</span> Start Date</label><input type="text" id="start-date" aria-required="true" placeholder="m/d/yy"><button type="button" class="icon" id="calendar" aria-label="Select Date: Start Date" title="Select Date">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="2" width="10" height="9" fill="none" stroke="#333"/><path d="M1 5h10M4 1v2M8 1v2" stroke="#333"/></svg></button></div>
+    <div class="field"><label for="secondary-ref">Secondary Account Reference</label><input type="text" id="secondary-ref"></div>
+    <div class="field"><label for="description">Description</label><input type="text" id="description"></div>
+  </div>
+
+  <div class="step" aria-label="Account Controls" hidden>
+    <h2>Account Controls</h2>
+    <div class="field"><label for="cash-gl"><span class="req" aria-hidden="true">*</span> Cash</label><input type="text" id="cash-gl" aria-required="true" placeholder="COMPANY.ACCOUNT.OFFICE.TEAM.INTERCOMPANY.UNIT" data-gl="Cash"></div>
+    <div class="field"><label for="clearing-gl">Cash Clearing</label><input type="text" id="clearing-gl" placeholder="COMPANY.ACCOUNT.OFFICE.TEAM.INTERCOMPANY.UNIT" data-gl="Cash Clearing"></div>
+    <div class="field"><label for="min-payment">Minimum Payment</label><input type="text" id="min-payment"></div>
+    <div class="field"><label for="max-payment">Maximum Payment</label><input type="text" id="max-payment"></div>
+  </div>
+
+  <div class="step" aria-label="Account Access" hidden>
+    <h2>Account Access</h2>
+    <div class="field"><label for="business-unit">Business Unit</label><input type="text" id="business-unit"></div>
+  </div>
+
+  <div class="step" aria-label="Account Contact" hidden>
+    <h2>Account Contact</h2>
+    <div class="field"><label for="contact-name">Contact Name</label><input type="text" id="contact-name"></div>
+    <div class="field"><label for="contact-phone">Phone</label><input type="text" id="contact-phone"></div>
+    <div class="field"><label for="contact-email">Email</label><input type="text" id="contact-email"></div>
+  </div>
+</section>
+</main>
+
+<script>
+const base = location.pathname.replace(/\/create$/, "");
+const $ = id => document.getElementById(id);
+const icon = '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#333" stroke-width="1.5"/><path d="M7.5 7.5L11 11" stroke="#333" stroke-width="1.5"/></svg>';
+document.querySelectorAll("input").forEach(i => i.autocomplete = "off");
+const labelOf = input => document.querySelector(`label[for="${input.id}"]`).textContent.replace("*", "").trim();
+let bankNumber = "";
+
+// A search icon after each field with a list, as the ERP draws one.
+function searchIcon(input, open) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "icon"; b.innerHTML = icon;
+  b.setAttribute("aria-label", "Search: " + labelOf(input)); b.title = "Search: " + labelOf(input);
+  b.onclick = open;
+  input.after(b);
+}
+document.querySelectorAll("[data-list]").forEach(input => searchIcon(input, () =>
+  searchAndSelect(input.dataset.list, labelOf(input), row => {
+    input.value = row[0];
+    if (input.id === "bank") { bankNumber = row[1]; $("branch").value = ""; }
+  })));
+$("bank").addEventListener("input", () => { bankNumber = ""; });
+
+// popup opens a modal popup over everything open, with its title; it
+// returns its body and a close.
+let depth = 0;
+function popup(title) {
+  const shade = document.createElement("div");
+  shade.className = "popup"; shade.style.zIndex = 10 + ++depth;
+  const box = document.createElement("div");
+  const id = "popup-title-" + depth;
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", id);
+  box.innerHTML = `<h2 id="${id}"></h2>`;
+  box.querySelector("h2").textContent = title;
+  shade.appendChild(box); document.body.appendChild(shade);
+  const back = document.activeElement;
+  const close = () => { shade.remove(); depth--; if (back) back.focus(); };
+  box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+  return {box, close};
+}
+
+// searchAndSelect is the ERP's Search and Select popup: Search By, a
+// value searched as the value's start (% for any run), Go, a results grid
+// of 15 a page with a Select radio column, Select and Cancel.
+async function searchAndSelect(list, title, pick) {
+  const {box, close} = popup("Search and Select: " + title);
+  const meta = await (await fetch(`${base}/lov/${list}`)).json();
+  box.insertAdjacentHTML("beforeend", `
+    <div class="bar"><label>Search By <select class="by">${meta.columns.map(c => `<option>${c}</option>`).join("")}</select></label>
+      <input type="text" class="q" aria-label="Search" autocomplete="off"> <button type="button" class="go">Go</button></div>
+    <table aria-label="Results"><thead><tr><th>Select</th>${meta.columns.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+      <tbody><tr><td colspan="${meta.columns.length + 1}">No search conducted.</td></tr></tbody></table>
+    <div class="bar"><button type="button" class="prev">Previous</button><span class="range"></span><button type="button" class="more">Next</button></div>
+    <div class="bar"><button type="button" class="select">Select</button><button type="button" class="cancel-pick">Cancel</button></div>`);
+  const q = box.querySelector(".q"), body = box.querySelector("tbody");
+  let page = 0, rows = [], chosen = null;
+  async function search() {
+    const params = new URLSearchParams({by: box.querySelector(".by").value, q: q.value, page});
+    if (list === "branch") params.set("bank", bankNumber);
+    const res = await (await fetch(`${base}/lov/${list}?` + params)).json();
+    page = res.page; rows = res.rows; chosen = null;
+    body.innerHTML = "";
+    if (!rows.length) body.innerHTML = `<tr><td colspan="${res.columns.length + 1}">No results found.</td></tr>`;
+    rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><input type="radio" name="pick-${depth}" aria-label="Select"></td>` + r.map(c => `<td></td>`).join("");
+      r.forEach((c, j) => { tr.children[j + 1].textContent = c; });
+      tr.querySelector("input").onchange = () => { chosen = r; };
+      body.appendChild(tr);
+    });
+    const from = res.total ? page * res.size + 1 : 0, to = page * res.size + rows.length, left = res.total - to;
+    box.querySelector(".range").textContent = res.total ? `${from}-${to}` : "";
+    box.querySelector(".prev").disabled = page === 0;
+    const more = box.querySelector(".more");
+    more.disabled = left <= 0; more.textContent = "Next " + Math.min(res.size, Math.max(left, 0) || res.size);
+  }
+  box.querySelector(".go").onclick = () => { page = 0; search(); };
+  q.onkeydown = e => { if (e.key === "Enter") { page = 0; search(); } };
+  box.querySelector(".prev").onclick = () => { page--; search(); };
+  box.querySelector(".more").onclick = () => { page++; search(); };
+  box.querySelector(".prev").disabled = box.querySelector(".more").disabled = true;
+  box.querySelector(".select").onclick = () => { if (chosen) { close(); pick(chosen); } };
+  box.querySelector(".cancel-pick").onclick = close;
+  q.focus();
+}
+
+// A GL account is picked segment by segment: its popup holds a field a
+// segment, each with its own Search and Select popup.
+const segs = [["Company", "company"], ["Account", "account"], ["Office", "office"], ["Team", "team"], ["Intercompany", "intercompany"], ["Unit", "unit"]];
+document.querySelectorAll("[data-gl]").forEach(input => searchIcon(input, () => {
+  const {box, close} = popup(input.dataset.gl + " Account");
+  const parts = input.value.split(".");
+  segs.forEach(([label, list], i) => {
+    const id = `seg-${depth}-${list}`;
+    box.insertAdjacentHTML("beforeend", `<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" autocomplete="off"></div>`);
+    const f = box.querySelector("#" + id);
+    f.value = parts.length === 6 ? parts[i] : "";
+    searchIcon(f, () => searchAndSelect(list, label, row => { f.value = row[0]; }));
+  });
+  box.insertAdjacentHTML("beforeend", `<p class="seg-error" role="alert"></p><div class="bar"><button type="button" class="ok">OK</button><button type="button" class="cancel-gl">Cancel</button></div>`);
+  box.querySelector(".ok").onclick = () => {
+    const values = segs.map(([, list]) => box.querySelector(`#seg-${depth}-${list}`).value.trim());
+    if (values.some(v => !v)) { box.querySelector(".seg-error").textContent = "Error: A value is required for every segment."; return; }
+    close(); input.value = values.join(".");
+  };
+  box.querySelector(".cancel-gl").onclick = close;
+  box.querySelector("input").focus();
+}));
+
+// The calendar icon: the month's days as buttons.
+$("calendar").onclick = () => {
+  const {box, close} = popup("Select Date");
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), days = new Date(y, m + 1, 0).getDate();
+  box.insertAdjacentHTML("beforeend", `<p>${now.toLocaleString("en-US", {month: "long"})} ${y}</p><div class="days"></div>`);
+  for (let d = 1; d <= days; d++) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = d;
+    b.onclick = () => { close(); $("start-date").value = `${m + 1}/${d}/${String(y).slice(2)}`; };
+    box.querySelector(".days").appendChild(b);
+  }
+  box.querySelector("button").focus();
+};
+
+// Errors: each required field left blank says so, and the page lists them.
+function check(fields) {
+  document.querySelectorAll(".error").forEach(e => e.remove());
+  document.querySelectorAll("[aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
+  const bad = [];
+  for (const [el, label, ok] of fields) {
+    if (ok) continue;
+    bad.push(label);
+    if (el) {
+      el.setAttribute("aria-invalid", "true");
+      const p = document.createElement("p"); p.className = "error"; p.textContent = "Error: A value is required.";
+      el.closest(".field").after(p);
+    }
+  }
+  $("errors").hidden = !bad.length;
+  $("errors").textContent = bad.length ? "Error: Enter a value for " + bad.join(", ") + "." : "";
+  return !bad.length;
+}
+const filled = id => [$(id), labelOf($(id)), $(id).value.trim() !== ""];
+const uses = () => [...document.querySelectorAll("input[name=use]:checked")].map(c => c.value);
+const stepChecks = [
+  () => [[null, "Account Use", uses().length > 0]],
+  () => [filled("account-name"), filled("account-number"), filled("currency"), filled("start-date")],
+  () => [filled("cash-gl")],
+  () => [], () => [],
+];
+
+$("continue").onclick = () => {
+  const ok = check([filled("country"), filled("bank"), filled("branch"), [$("bank"), "Bank Name", !$("bank").value.trim() || bankNumber !== ""]]);
+  if (!ok) return;
+  $("show-bank").textContent = `${$("bank").value} (${bankNumber})`; $("show-branch").textContent = $("branch").value;
+  $("start").hidden = true; $("train").hidden = false; show(0);
+};
+let step = 0;
+function show(n) {
+  step = n;
+  document.querySelectorAll(".step").forEach((s, i) => s.hidden = i !== n);
+  document.querySelectorAll("ol.train li").forEach((li, i) => li.toggleAttribute("aria-current", i === n));
+  document.querySelector("ol.train li[aria-current]").setAttribute("aria-current", "step");
+  $("count").textContent = `Step ${n + 1} of 5`;
+  $("back").disabled = n === 0; $("next").disabled = n === 4;
+}
+$("next").onclick = () => { if (check(stepChecks[step]())) show(step + 1); };
+$("back").onclick = () => { check([]); show(step - 1); };
+document.querySelectorAll(".cancel").forEach(b => b.onclick = () => { location.href = base + "/"; });
+$("finish").onclick = async () => {
+  for (let i = 0; i < 5; i++) if (!check(stepChecks[i]())) { show(i); return; }
+  const v = id => $(id).value.trim();
+  const acc = {country: v("country"), bank: v("bank"), bank_number: bankNumber, branch: v("branch"), legal_entity: v("legal-entity"), uses: uses(),
+    account_name: v("account-name"), account_number: v("account-number"), currency: v("currency"), iban: v("iban"), account_type: v("account-type"),
+    start_date: v("start-date"), description: v("description"), cash_gl: v("cash-gl"), cash_clearing_gl: v("clearing-gl"),
+    business_unit: v("business-unit"), contact_name: v("contact-name"), contact_phone: v("contact-phone"), contact_email: v("contact-email")};
+  const res = await fetch(base + "/accounts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(acc)});
+  if (!res.ok) { const e = await res.json(); check((e.missing || []).map(l => [null, l, false])); return; }
+  location.href = base + "/?created=" + encodeURIComponent(acc.account_name);
+};
+</script>
+</body></html>

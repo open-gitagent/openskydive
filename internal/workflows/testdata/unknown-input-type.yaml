@@ -1,0 +1,8 @@
+name: An input of a type the format does not have
+system: windows
+inputs:
+  - {name: amount, type: number}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

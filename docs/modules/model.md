@@ -1,0 +1,148 @@
+# Model client
+
+The calls to a model or agent service: listing what it offers, for a
+person to choose what runs an agent definition; one completion, for
+drafting a workflow, reviewing a recording's draft and improving it; and,
+on a computer, each turn of an agent in Comm Head's own loop, offered the
+driver's tools (ADR 0015). One package, `internal/model`, the only one
+that calls such a service; the Console uses it with the account's keys,
+Comm Head with the key from the computer's vault (ADR 0004). gitagent
+calls the service itself: an agent it runs makes no call through here.
+
+A **connector** is one service. A definition names what runs it as
+`connector:name`, such as `openai:gpt-5.5`
+(`protocol.SplitModel`), the form gitagent reads too.
+
+| Connector | Service | Lists | A completion |
+|---|---|---|---|
+| `openai` | OpenAI, or any service that speaks its API, at that service's address | `GET /v1/models`, `Bearer` | `POST /v1/chat/completions`, `Bearer` |
+| `lyzr` | Lyzr, whose Studio agents stand in for models: the agent's id is the name | `GET /v3/agents/`, `x-api-key` | `POST /v4/chat/completions`, `Bearer` |
+
+```
+ Console ── GET /api/models ─────── Client.Models ───▶ the service's list
+ Console: draft, review, write ──── Client.Complete ─▶ its Chat Completions
+ Comm Head: its own loop ────────── Client.Converse ─▶ its Chat Completions, with tools
+```
+
+## Interface
+
+- `OpenAI(address, key)` and `Lyzr(address, key)`: a client of that
+  connector's service at `address` (`OpenAIAddress`, `LyzrAddress` for the
+  service's own) with the account's key. `For(connector, address, key)`
+  finds one by its connector's name, at the service's own address when
+  `address` is `""`; `false` for a name that is no connector.
+- `Models(ctx) ([]Listed, error)`: what the service offers to run an
+  agent: `ID`, `Name`, `Description`, and `Model`, the model an agent that
+  stands in for one answers with. OpenAI's models are listed in the order
+  of their ids. An answer that holds no list is an error, not an empty
+  list.
+- `Complete(ctx, name, messages) (Reply, error)`: one completion from the
+  model `name`, given the conversation `messages` (a role and its content
+  each); its system message stands in for the agent's own instructions
+  (ADR 0008). `Reply` is the text, and the tokens it used when the service
+  says so (`Usage`, with `Known` false when it gives none or a zero). A
+  completion with no text, or cut off at its length limit, is an error.
+- `Converse(ctx, name, messages, tools) (Reply, error)`: the next turn of
+  a conversation, as `Complete`, offering `tools` (`Tool`: a name, what it
+  does, its arguments' JSON schema, sent only when it has one) as
+  functions. A `Message` may hold the calls the model made (`Calls`, each
+  a `Call`: its id, the tool's name, its arguments as JSON text), the
+  result of one (`CallID`, role `tool`), or pictures (`Images`, each an
+  `Image`: a media type and base64 bytes), sent as image parts after the
+  text; `Reply.Calls` are the calls it asks for. A reply with neither text
+  nor calls is an error, an empty or blank text counting as none.
+  `Complete` is `Converse` with no tools.
+- Errors say which call failed, of which service, and the service's
+  reason, on one line of at most 200 bytes: the first line of an error's
+  message, or for a validation error each field and message, not what was
+  sent; the key is hidden should it ever appear.
+- No redirect is followed (Go would carry the key's header to the other
+  address), an answer over 4 MiB is refused, and a call gives up after 5
+  minutes; the Console's list gives up after 30 seconds.
+
+**The Console**: `GET /api/models` answers what each connector it has a
+key for offers, `[{"connector", "models", "problem"}]` in the order of
+the connectors' names; a service that cannot be listed says why in
+`problem`, so the others are still shown; `503` with no key at all. A
+route that asks a model (`POST /api/workflows/draft`, a recording's
+`review` and `write`) takes it as `{"model": "connector:name"}`: `400`
+for a name not in that form or of a connector the Console does not call,
+`503` naming the setting when it has no key for that connector, `502`
+with the service's reason when the call fails. Its settings:
+
+| Variable | Means |
+|---|---|
+| `CONSOLE_OPENAI_KEY` | The account's key at OpenAI, or at the service `CONSOLE_OPENAI_URL` names. The same key turns speech into text (`docs/modules/speech.md`). Without it the Console runs, and a route that needs it answers `503`, saying to set it |
+| `CONSOLE_OPENAI_URL` | The service's address, `https://` and its host alone; `https://api.openai.com` when not set |
+| `CONSOLE_LYZR_KEY` | The account's key at Lyzr |
+| `CONSOLE_LYZR_URL` | Lyzr's address, `https://` and its host alone; `https://agent-prod.studio.lyzr.ai` when not set |
+
+An address in any other form stops the Console at start: the key goes
+there with every call. The error shows the address with its password
+hidden, or not at all when it cannot be read as one.
+
+**Comm Head** reads the key of a session's model from the computer's
+vault, the secret `<connector>-api-key`, such as `openai-api-key`
+(`workflows.ModelKey`). No workflow may name a secret of that form, so no
+step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
+`COMMHEAD_LYZR_URL`, are in `docs/modules/commhead.md`.
+
+## Decided in the design check
+
+- **One client, a connector a small set of values**: the services differ
+  only in their paths, how the key is sent and how a list is read, so a
+  connector is a `Client` made with those, not an interface with a type
+  for each. Another service is one more file.
+- **`connector:name`, as gitagent reads it**: one way to name what runs an
+  agent across the product. The name holds letters, digits, `-`, `_`, `.`
+  and `/` only: gitagent reads `name@address` as where to send the key,
+  so such a name is refused when a definition is saved and when a session
+  is taken.
+- **Nothing is written to a service**: a person makes a Studio agent in
+  Lyzr's own Studio, and the Console keeps only its id.
+- **Not streamed**: a draft is one pass, waited for whole, with a long
+  limit. Streaming comes when a screen shows a pass as it is written.
+- **Chat Completions for a completion**, the common shape, on every
+  connector.
+- **Zeros are no usage**: a service may give zeros for tokens it did not
+  count; a reply with none, or zeros, says its usage is not known.
+
+## Where the code is
+
+| File | Holds |
+|---|---|
+| `internal/model/model.go` | `Client`, `For`, `Listed`, `Models`, `Complete`, `Converse` and its `Message`, `Call`, `Image`, `Tool`; a service's reasons |
+| `internal/model/openai.go` | The `openai` connector: its address, its list |
+| `internal/model/lyzr.go` | The `lyzr` connector: its address, its list |
+| `internal/model/openai_test.go`, `lyzr_test.go` | Against a pretend service |
+| `internal/console/models.go` | The Console's clients by connector, a model found by its name, `GET /api/models` |
+
+## Seams to test
+
+- **`Models`, `Complete` and `Converse`**, for each connector against a
+  pretend service that checks the key's header, the path and the body:
+  the list, a completion with and without usage, a key refused, the
+  service not reached, no key in any error, a blank answer refused; a
+  turn offering tools, sending the calls made, their results and a
+  picture, and reading the calls asked for.
+- **The Console's routes**, against the pretend service: both connectors
+  listed, one that refuses its key, no key set; a model named badly or of
+  a connector it does not call.
+- **By hand**: one real call of each, with a key.
+
+## Weak spots
+
+- **OpenAI's list holds every model of the account**, those that take no
+  chat among them (speech, pictures, embeddings): the service does not
+  say which is which, so a person picks one that can run an agent.
+- **Lyzr's `/v4` and its list's shape are not in its published
+  documentation**: a bare list with `_id`, `name`, `description` and
+  `model`, and the common Chat Completions shape, as real calls answered.
+- **A connector the Console does not call can still run an agent**:
+  gitagent knows more services than this package (any that speak Chat
+  Completions, given `<NAME>_API_KEY` and `<NAME>_BASE_URL`), so a
+  definition may name one, but the Console cannot list its models or
+  draft with them, and Comm Head's own loop cannot run it.
+- **No retry**: a call a service drops fails; the person asks again.
+- **A long completion and the Console's own limits**: the Console's
+  shutdown waits 15 seconds, so a draft under way when it stops is lost.

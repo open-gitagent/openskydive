@@ -1,0 +1,4 @@
+{
+  "connected": false,
+  "problem": "secret \"commhead-connection-test\": not allowed to read it: Forbidden (ForbiddenByRbac): Caller is not authorized to perform action on resource."
+}

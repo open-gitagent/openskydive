@@ -1,0 +1,543 @@
+# Creates a bank account in the bank app (main.go beside this file) for
+# each row of a rows file, as recorded once in Edge on Windows: each pick in
+# a popup named by its popup and results table, and keyed on the values its
+# row shows, so no pick needs the agent on an unchanged screen.
+name: Create bank accounts
+description: >
+  For each row, look the account up on Manage Bank Accounts and, unless it
+  exists, create it: bank and branch, account use, account details, and the
+  Cash GL account picked segment by segment.
+system: windows
+inputs:
+  - name: bank_url
+    type: text
+    default: http://127.0.0.1:8787/bank/
+  - name: rows
+    type: rows
+    columns: [country, bank, bank_number, branch, account_name, account_number, currency, start_date]
+    sealed_columns: [account_number]
+error_handling:
+  on_step_failure: skip
+limits:
+  max_steps: 3000
+  max_minutes: 120
+steps:
+  - id: open-bank-app
+    action: Open Manage Bank Accounts in Edge.
+    open:
+      app: Microsoft Edge
+      urls: ["${{ inputs.bank_url }}"]
+
+  - id: each-row
+    action: Create one bank account for each row of the rows file.
+    guide: Each pass starts on the Manage Bank Accounts page and ends back there once the account is saved.
+    for_each:
+      rows: rows
+      steps:
+        - id: set-find-account
+          action: Type the row's account name into the Account Name search box.
+          guide: Look the account up before creating it, so a row already done is not created twice.
+          set:
+            window: Manage Bank Accounts
+            role: textbox
+            name: Account Name
+            value: ${{ row.account_name }}
+          retry: {times: 3, every: 1s}
+        - id: click-find-search
+          action: Click "Search" to look for an account of this name.
+          click:
+            window: Manage Bank Accounts
+            role: button
+            name: Search
+
+        - id: unless-it-exists
+          action: Create the account unless the search already shows it.
+          guide: When the results show the row's account name, the account exists and the row is left as it is.
+          timeout: 5s
+          if:
+            shows:
+              window: Manage Bank Accounts
+              in: [{role: table, name: Search Results}]
+              name: ${{ row.account_name }}
+              gone: true
+            then:
+              - id: click-create
+                action: Click "Create" to start a new bank account.
+                click:
+                  window: Manage Bank Accounts
+                  role: button
+                  name: Create
+
+              # Country
+              - id: click-search-country
+                action: Open the Country lookup.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: "Search: Country"
+                retry: {times: 3, every: 1s}
+              - id: set-search-country
+                action: Type the row's country into the lookup's Search box.
+                set:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Country"}]
+                  role: textbox
+                  name: Search
+                  value: ${{ row.country }}
+                retry: {times: 3, every: 1s}
+              - id: click-go-country
+                action: Click "Go" to search for the country.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Country"}]
+                  role: button
+                  name: Go
+              - id: pick-country
+                action: Pick the result row for the country ${{ row.country }}.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Country"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["${{ row.country }}"]
+                retry: {times: 3, every: 1s}
+              - id: click-select-country
+                action: Click "Select" to put the country into the form.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Country"}]
+                  role: button
+                  name: Select
+
+              # Bank, found by its number
+              - id: click-search-bank
+                action: Open the Bank Name lookup.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: "Search: Bank Name"
+              - id: set-search-by
+                action: Change "Search By" to "Bank Number".
+                guide: Pick "Bank Number" from the dropdown's list, so the bank is found by its routing number.
+                set:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Bank Name"}]
+                  role: combobox
+                  name: Search By
+                  value: Bank Number
+                retry: {times: 3, every: 1s}
+              - id: set-search-bank
+                action: Type the row's bank number into the Search box.
+                set:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Bank Name"}]
+                  role: textbox
+                  name: Search
+                  value: ${{ row.bank_number }}
+              - id: click-go-bank
+                action: Click "Go" to search for the bank.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Bank Name"}]
+                  role: button
+                  name: Go
+              - id: pick-bank
+                action: Pick the result row whose bank is ${{ row.bank }}, bank number ${{ row.bank_number }} and country ${{ row.country }}.
+                guide: All three values must match on the same row; when none does, the bank is not in the list and a person decides.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Bank Name"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["${{ row.bank }}", "${{ row.bank_number }}", "${{ row.country }}"]
+                retry: {times: 3, every: 1s}
+              - id: click-select-bank
+                action: Click "Select" to put the bank into the form.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Bank Name"}]
+                  role: button
+                  name: Select
+
+              # Branch, among the bank's own
+              - id: click-search-branch
+                action: Open the Branch Name lookup.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: "Search: Branch Name"
+              - id: click-go-branch
+                action: Click "Go" to list the bank's branches.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Branch Name"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-branch
+                action: Pick the result row whose branch is ${{ row.branch }} and bank number ${{ row.bank_number }}.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Branch Name"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["${{ row.branch }}", "${{ row.bank_number }}"]
+                retry: {times: 3, every: 1s}
+              - id: click-select-branch
+                action: Click "Select" to put the branch into the form.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Branch Name"}]
+                  role: button
+                  name: Select
+              - id: click-continue
+                action: Click "Continue" to go on to the account use step.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Continue
+
+              # Account Owner and Use
+              - id: tick-payables
+                action: Tick the "Payables" checkbox.
+                click:
+                  window: Create Bank Account
+                  role: checkbox
+                  name: Payables
+                expect:
+                  - {role: checkbox, name: Payables, checked: false}
+                retry: {times: 3, every: 1s}
+              - id: save-use
+                action: Click "Save and Next" to save the account use and go to the account details.
+                guide: Only Payables is ticked; the next step shows Account Name and Account Number.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Save and Next
+                expect:
+                  - {role: checkbox, name: Payroll, checked: false}
+                  - {role: checkbox, name: Payables, checked: true}
+
+              # Account Information
+              - id: set-account-name
+                action: Enter the account name.
+                set:
+                  window: Create Bank Account
+                  role: textbox
+                  name: Account Name
+                  value: ${{ row.account_name }}
+                retry: {times: 3, every: 1s}
+              - id: set-account-number
+                action: Enter the account number.
+                guide: The account number is sealed; it comes from the rows file at run time.
+                set:
+                  window: Create Bank Account
+                  role: textbox
+                  name: Account Number
+                  value: ${{ row.account_number }}
+              - id: click-search-currency
+                action: Open the Currency lookup.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: "Search: Currency"
+              - id: set-search-currency
+                action: Type the row's currency code into the lookup's Search box.
+                set:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Currency"}]
+                  role: textbox
+                  name: Search
+                  value: ${{ row.currency }}
+                retry: {times: 3, every: 1s}
+              - id: click-go-currency
+                action: Click "Go" to search for the currency.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Currency"}]
+                  role: button
+                  name: Go
+              - id: pick-currency
+                action: Pick the result row for the currency ${{ row.currency }}.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Currency"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["${{ row.currency }}"]
+                retry: {times: 3, every: 1s}
+              - id: click-select-currency
+                action: Click "Select" to put the currency into the form.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Currency"}]
+                  role: button
+                  name: Select
+              - id: set-start-date
+                action: Enter the start date.
+                set:
+                  window: Create Bank Account
+                  role: textbox
+                  name: Start Date
+                  value: ${{ row.start_date }}
+              - id: save-details
+                action: Click "Save and Next" to save the account details and go to the accounting step.
+                guide: Name, number, currency and date must show the row's before saving; the next step shows the Cash field.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Save and Next
+                expect:
+                  - {role: textbox, name: Account Name, value: "${{ row.account_name }}"}
+                  - {role: textbox, name: Account Number, value: "${{ row.account_number }}"}
+                  - {role: textbox, name: Currency, value: "${{ row.currency }}"}
+                  - {role: textbox, name: Start Date, value: "${{ row.start_date }}"}
+
+              # Account Controls: the Cash GL account, segment by segment
+              - id: click-search-cash
+                action: Open the Cash account lookup.
+                guide: A dialog opens with the segment fields Company, Account, Office, Team, Intercompany and Unit.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: "Search: Cash"
+                retry: {times: 3, every: 1s}
+
+              - id: click-search-company
+                action: Open the Company segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Company"
+                retry: {times: 3, every: 1s}
+              - id: click-go-company
+                action: Click "Go" to list the companies.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Company"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-company
+                action: Pick company 01, Example Holdings.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Company"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["01", Example Holdings]
+                retry: {times: 3, every: 1s}
+              - id: click-select-company
+                action: Click "Select" to put the company into the Company segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Company"}]
+                  role: button
+                  name: Select
+
+              - id: click-search-account
+                action: Open the Account segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Account"
+              - id: click-go-account
+                action: Click "Go" to list the accounts.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Account"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-account
+                action: Pick account 1110, Cash.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Account"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["1110", Cash]
+                retry: {times: 3, every: 1s}
+              - id: click-select-account
+                action: Click "Select" to put the account into the Account segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Account"}]
+                  role: button
+                  name: Select
+
+              - id: click-search-office
+                action: Open the Office segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Office"
+              - id: click-go-office
+                action: Click "Go" to list the offices.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Office"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-office
+                action: Pick office 100, Head Office.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Office"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["100", Head Office]
+                retry: {times: 3, every: 1s}
+              - id: click-select-office
+                action: Click "Select" to put the office into the Office segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Office"}]
+                  role: button
+                  name: Select
+
+              - id: click-search-team
+                action: Open the Team segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Team"
+              - id: click-go-team
+                action: Click "Go" to list the teams.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Team"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-team
+                action: Pick team 000, None.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Team"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["000", None]
+                retry: {times: 3, every: 1s}
+              - id: click-select-team
+                action: Click "Select" to put the team into the Team segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Team"}]
+                  role: button
+                  name: Select
+
+              - id: click-search-intercompany
+                action: Open the Intercompany segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Intercompany"
+              - id: click-go-intercompany
+                action: Click "Go" to list the intercompany values.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Intercompany"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-intercompany
+                action: Pick intercompany 000, None.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Intercompany"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["000", None]
+                retry: {times: 3, every: 1s}
+              - id: click-select-intercompany
+                action: Click "Select" to put the value into the Intercompany segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Intercompany"}]
+                  role: button
+                  name: Select
+
+              - id: click-search-unit
+                action: Open the Unit segment lookup.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: "Search: Unit"
+              - id: click-go-unit
+                action: Click "Go" to list the units.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Unit"}]
+                  role: button
+                  name: Go
+                retry: {times: 3, every: 1s}
+              - id: pick-unit
+                action: Pick unit 000, None.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Unit"}, {role: table, name: Results}]
+                  role: radio
+                  name: Select
+                  row: ["000", None]
+                retry: {times: 3, every: 1s}
+              - id: click-select-unit
+                action: Click "Select" to put the unit into the Unit segment.
+                click:
+                  window: Create Bank Account
+                  in: [{name: "Search and Select: Unit"}]
+                  role: button
+                  name: Select
+
+              - id: click-ok-cash
+                action: Click "OK" to apply the Cash account.
+                guide: Every segment must show its value; the Cash field then reads 01.1110.100.000.000.000.
+                click:
+                  window: Create Bank Account
+                  in: [{name: Cash Account}]
+                  role: button
+                  name: OK
+                expect:
+                  - {in: [{name: Cash Account}], role: textbox, name: Company, value: "01"}
+                  - {in: [{name: Cash Account}], role: textbox, name: Account, value: "1110"}
+                  - {in: [{name: Cash Account}], role: textbox, name: Office, value: "100"}
+                  - {in: [{name: Cash Account}], role: textbox, name: Team, value: "000"}
+                  - {in: [{name: Cash Account}], role: textbox, name: Intercompany, value: "000"}
+                  - {in: [{name: Cash Account}], role: textbox, name: Unit, value: "000"}
+              - id: save-controls
+                action: Click "Save and Next" to save the accounting step.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Save and Next
+                expect:
+                  - {role: textbox, name: Cash, value: "01.1110.100.000.000.000"}
+                retry: {times: 3, every: 1s}
+
+              # Account Access, Account Contact
+              - id: save-access
+                action: Click "Save and Next" to pass the Account Access step.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Save and Next
+                expect:
+                  - {role: group, name: Account Access}
+                retry: {times: 3, every: 1s}
+              - id: click-finish
+                action: Click "Finish" to create the bank account.
+                guide: This saves the account; the app returns to Manage Bank Accounts, saying the account was created.
+                click:
+                  window: Create Bank Account
+                  role: button
+                  name: Finish
+                after:
+                  - {window: Manage Bank Accounts, name: "Bank account ${{ row.account_name }} was created."}
+                timeout: 20s

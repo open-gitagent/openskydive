@@ -1,0 +1,22 @@
+.env
+.env.*
+!.env.example
+bin/
+.DS_Store
+
+# Claude Code: skills and settings kept on each person's machine
+.claude/skills/
+.claude/settings.local.json
+.claude/worktrees/
+
+# console
+node_modules/
+dist/
+.vite/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# the Console's settings for compose.yaml, made from deploy/console/console.env.example
+console.env

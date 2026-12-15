@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: a type-ahead</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Subjects</h1>
+  <!-- A multi-select that suggests as one types, as react-select draws
+       one: Enter takes the suggestion picked out, the box then empties,
+       and what was chosen shows as chips. -->
+  <form aria-label="Course" onsubmit="return false">
+    <label for="subjects">Subjects</label>
+    <div class="control"><span id="chips"></span><input id="subjects" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="menu" autocomplete="off"></div>
+    <div id="menu" role="listbox" class="list hidden"></div>
+    <p><button type="button" id="save">Save</button></p>
+  </form>
+  <script>
+    const SUBJECTS = ["Maths", "Physics", "Chemistry", "Biology", "History", "Commerce", "Computer Science"];
+    const box = document.getElementById("subjects");
+    const menu = document.getElementById("menu");
+    let chosen = [];
+    function show() {
+      const typed = box.value.toLowerCase();
+      menu.replaceChildren(...SUBJECTS.filter((s) => typed && s.toLowerCase().startsWith(typed) && !chosen.includes(s)).map((s, i) => {
+        const o = document.createElement("div");
+        o.setAttribute("role", "option");
+        o.id = "option-" + i;
+        o.className = i === 0 ? "option option--is-focused" : "option";
+        o.textContent = s;
+        o.onmousedown = (e) => { e.preventDefault(); pick(s); };
+        return o;
+      }));
+      menu.classList.toggle("hidden", !menu.children.length);
+      box.setAttribute("aria-expanded", String(menu.children.length > 0));
+      if (menu.children.length) box.setAttribute("aria-activedescendant", "option-0");
+      else box.removeAttribute("aria-activedescendant");
+    }
+    function pick(s) {
+      chosen.push(s);
+      document.getElementById("chips").textContent = chosen.join(", ") + (chosen.length ? " " : "");
+      box.value = "";
+      show();
+    }
+    box.oninput = show;
+    box.onkeydown = (e) => {
+      const first = menu.querySelector(".option--is-focused");
+      if (e.key === "Enter" && first) { e.preventDefault(); pick(first.textContent); }
+    };
+    // saved is every choice saved, in order; a save empties the box for
+    // the next.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(chosen.join(", "));
+      chosen = [];
+      document.getElementById("chips").textContent = "";
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

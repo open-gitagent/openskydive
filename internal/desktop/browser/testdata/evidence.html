@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Evidence</title>
+<style>.hidden { display: none; } body { font: 14px sans-serif; }</style></head>
+<body>
+  <h1>Practice form</h1>
+  <p id="intro">Fill it in and send it.</p>
+  <form id="student" aria-label="Student" onsubmit="return false">
+    <p><label for="first">First Name</label> <input id="first" placeholder="as on your card"></p>
+    <p><label><input type="checkbox" id="sports"> Sports</label></p>
+    <p style="position: relative; background: #fff"><input type="checkbox" id="news" style="position: absolute; left: 0; opacity: 0; z-index: -1"><label for="news" id="news-label" style="margin-left: 24px">Newsletter</label></p>
+    <p><label>PIN <input id="pin" type="password"></label></p>
+    <p><label for="key">Key</label> <input id="key"></p>
+    <p><input id="code-a"> <input id="code-b"></p>
+    <p><button type="button" id="submit" onclick="document.getElementById('who').textContent = document.getElementById('first').value; document.getElementById('thanks').classList.remove('hidden')">Submit</button></p>
+  </form>
+  <div id="thanks" role="dialog" aria-label="Thanks for submitting the form" class="hidden">
+    <p>Sent for <span id="who"></span></p>
+    <button type="button" id="close" onclick="document.getElementById('thanks').classList.add('hidden')">Close</button>
+  </div>
+  <p><a id="next" href="next.html">Next page</a></p>
+</body>
+</html>

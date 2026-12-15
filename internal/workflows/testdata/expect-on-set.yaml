@@ -1,0 +1,8 @@
+name: Checks before a set
+system: windows
+steps:
+  - id: supplier
+    action: Type the supplier.
+    set: {window: Finance, role: textbox, name: Supplier, value: Acme}
+    expect:
+      - {role: textbox, name: Supplier, value: ""}

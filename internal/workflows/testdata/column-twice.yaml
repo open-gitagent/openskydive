@@ -1,0 +1,8 @@
+name: One column named twice
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [supplier, supplier]}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

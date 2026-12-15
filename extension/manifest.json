@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "OpenSkydive",
+  "version": "0.1.0",
+  "description": "Lets OpenSkydive on this computer read and act on web pages, for the workflows it records and plays.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAorHGu5zqaaef4GVVH0X97PA4+FYbCWwbFbQHlPyQTL4WWpSrZaYuP4xvELBG3L98wcEzS6yaO6i1G1WznczUb0Pp+it9QspSgtP0liuGNrvyW/knONtHWZk/DLZGBJQoqS4AOHarqK+Oz1HSRphiMq7iwtEgEvNjdT1petr2PEZNiPT3wgvSGlSIxWss5PaOnnr0xeeyBqj1cEyHWCHGm5ZkyhoH6XXfWNUYlvzUwJGwWfhicWgdDo1k3Po39IN32j21fyGniyiMaIBVRHJu+FwfCzU+O9D85GqFA0iaFler4qKwnm+Bwx9OLEKa2OcKK2o4Cm99KST/ZLLN+lC1bwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "OpenSkydive: allow it to read pages"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "agent@openskydive.run",
+      "strict_min_version": "128.0"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+name: An unknown system
+system: win11
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

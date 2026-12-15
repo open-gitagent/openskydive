@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Web select</title></head>
+<body>
+  <h1>A select made of custom elements</h1>
+  <!-- A select whose labelled box and list sit in its shadow root, and whose
+       options are custom elements that give themselves the option role,
+       each with a part of its own shadow root that takes the press. -->
+  <x-select label="Size">
+    <x-option value="s">Small</x-option>
+    <x-option value="m">Medium</x-option>
+    <x-option value="l">Large</x-option>
+    <x-option value="xl">Extra large</x-option>
+  </x-select>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    customElements.define("x-option", class extends HTMLElement {
+      connectedCallback() {
+        this.setAttribute("role", "option");
+        if (this.shadowRoot) return;
+        this.attachShadow({ mode: "open" }).innerHTML =
+          `<style>.option { cursor: pointer; padding: 4px 8px; } .option:hover { background: #eef; }</style><div class="option" part="base"><slot></slot></div>`;
+      }
+    });
+    customElements.define("x-select", class extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = `<style>.combobox { border: 1px solid #888; padding: 4px; width: 200px; cursor: pointer; }
+          .listbox { border: 1px solid #888; width: 210px; } .listbox[hidden] { display: none; }</style>
+          <label id="label" part="label"></label>
+          <input class="combobox" role="combobox" readonly aria-labelledby="label" aria-expanded="false" aria-controls="list" placeholder="Choose a size">
+          <div class="listbox" id="list" role="listbox" hidden><slot></slot></div>`;
+        root.getElementById("label").textContent = this.getAttribute("label");
+        const box = root.querySelector(".combobox");
+        const list = root.querySelector(".listbox");
+        box.addEventListener("click", () => {
+          list.hidden = !list.hidden;
+          box.setAttribute("aria-expanded", String(!list.hidden));
+        });
+        this.addEventListener("click", (e) => {
+          const option = e.target.closest?.("x-option");
+          if (!option) return;
+          this.value = option.textContent.trim();
+          box.value = this.value;
+          list.hidden = true;
+          box.setAttribute("aria-expanded", "false");
+        });
+      }
+    });
+    // saved is the size chosen at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(document.querySelector("x-select").value ?? "");
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

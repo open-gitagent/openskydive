@@ -1,0 +1,136 @@
+/* The admin screens' own look: the vault's cards, with what is set here
+   beside what is in use on the computer, and the audit log's filters and
+   table, which turns into stacked rows on a phone. */
+
+/* A computer's vault: the two sides, each on a sunk panel. */
+.vault-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.vault-sides > section {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 4px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* The lines that start Comm Head with the settings set here. */
+.vault-start {
+  display: grid;
+  gap: 12px;
+}
+
+.vault-start pre {
+  background: var(--sunk);
+}
+
+/* The editor opens inside the card, under a hairline. */
+.vault-editor {
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+/* The secrets table sits in a padded card, so its edges line up with the
+   card's words. */
+.secrets th:first-child,
+.secrets td:first-child {
+  padding-left: 0;
+}
+
+.secrets th:last-child,
+.secrets td:last-child {
+  padding-right: 0;
+}
+
+.secret-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+/* The audit log's filters, on one line when there is room. */
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.audit-filters select {
+  width: auto;
+  flex: 0 1 220px;
+}
+
+.audit-filters input {
+  flex: 1 1 260px;
+  appearance: none;
+}
+
+.audit-at {
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.audit-detail {
+  min-width: 200px;
+}
+
+/* On a phone each change is a block: what and when on top, then what it
+   was made to, the detail and who made it. */
+@media (max-width: 640px) {
+  .audit,
+  .audit tbody {
+    display: block;
+  }
+  .audit thead {
+    display: none;
+  }
+  .audit tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "action at"
+      "subject subject"
+      "detail detail"
+      "actor actor";
+    gap: 6px 12px;
+    padding: 14px 16px;
+    box-shadow: inset 0 -1px 0 var(--line-soft);
+  }
+  .audit tr:last-child {
+    box-shadow: none;
+  }
+  .audit td,
+  .audit tr:last-child td {
+    padding: 0;
+    box-shadow: none;
+  }
+  .audit-at {
+    grid-area: at;
+  }
+  .audit-action {
+    grid-area: action;
+  }
+  .audit-subject {
+    grid-area: subject;
+  }
+  .audit-detail {
+    grid-area: detail;
+    min-width: 0;
+  }
+  .audit-actor {
+    grid-area: actor;
+    font-size: 13.5px;
+  }
+  .audit-filters select,
+  .audit-filters input {
+    flex: 1 1 100%;
+  }
+}

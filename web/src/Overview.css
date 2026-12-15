@@ -1,0 +1,199 @@
+/* The overview: the chart of rows by day and its legend, what is running
+   now, the latest runs in a compact table, and the computers at a glance. */
+
+/* The legend: a small square in each series' colour beside its name,
+   which stays in the label's own colour. */
+.overview-legend {
+  display: flex;
+  gap: 16px;
+}
+
+.overview-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.overview-done-key {
+  background: var(--good);
+}
+
+.overview-failed-key {
+  background: var(--bad);
+}
+
+/* The chart keeps its height while its width is measured, so the card
+   does not jump. */
+.overview-chart {
+  height: 172px;
+}
+
+.overview-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.overview-chart text {
+  fill: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-grid {
+  stroke: var(--line-soft);
+}
+
+.overview-base {
+  stroke: var(--line);
+}
+
+.overview-done {
+  fill: var(--good);
+}
+
+.overview-failed {
+  fill: var(--bad);
+}
+
+/* A day's whole band takes the hover, so a short bar is easy to point
+   at; transparent, not none, so it catches the pointer. */
+.overview-band {
+  fill: transparent;
+}
+
+.overview-day:hover .overview-band {
+  fill: var(--line-soft);
+}
+
+/* Read by a screen reader, not shown. */
+.overview-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Running now: a run to a line, its status, its workflow and computer,
+   and its rows; one under the other on a phone. */
+.overview-running a {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(120px, 200px);
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  text-decoration: none;
+}
+
+.overview-running li:last-child a {
+  box-shadow: none;
+}
+
+.overview-running a:hover .overview-what > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.overview-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .overview-running a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The latest runs: a head inside the flush card, and closer rows. */
+.overview-head {
+  padding: 20px 24px 8px;
+}
+
+.overview-table th,
+.overview-table td {
+  padding: 10px 16px;
+}
+
+/* A computer is a card that opens the computers' screen. */
+.overview-computer {
+  padding: 20px;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.overview-computer:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* The hello at the top: the sail, a greeting and a line, centred. The
+   greeting is not a heading: the screen's title is below it. */
+.overview-hello {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 0 4px;
+  text-align: center;
+}
+
+.overview-greeting {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+/* The three insight cards, each over a soft tint of one of the palette's colours that
+   fades in from the card's own. Each tint is light enough that the quiet
+   line on it stays 4.5:1 in both themes. */
+.overview-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
+.overview-insight {
+  position: relative;
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-height: 132px;
+  padding: 16px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line), var(--elevate);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.overview-insight.warm {
+  background: linear-gradient(180deg, var(--card) 35%, color-mix(in srgb, var(--accent) 12%, var(--card)));
+}
+
+.overview-insight.cool {
+  background: linear-gradient(180deg, var(--card) 35%, color-mix(in srgb, var(--run) 12%, var(--card)));
+}
+
+.overview-insight.sand {
+  background: linear-gradient(180deg, var(--card) 35%, color-mix(in srgb, var(--stone) 18%, var(--card)));
+}
+
+.overview-insight:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--elevate);
+}
+
+.overview-insight-words {
+  font-size: 15px;
+}
+
+.overview-insight-go {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  color: var(--ink-soft);
+}

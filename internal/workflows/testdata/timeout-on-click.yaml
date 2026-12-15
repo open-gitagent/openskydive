@@ -1,0 +1,7 @@
+name: A click that waits for nothing
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {window: Finance, role: button, name: Save}
+    timeout: 30s

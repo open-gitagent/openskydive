@@ -1,0 +1,10 @@
+name: A reference with a name that breaks the rule
+system: windows
+steps:
+  - id: password
+    action: Type the password.
+    set:
+      window: Sign In
+      role: textbox
+      name: Password
+      value: ⟪Finance Password⟫

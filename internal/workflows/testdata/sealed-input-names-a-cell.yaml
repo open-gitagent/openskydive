@@ -1,0 +1,9 @@
+name: A sealed input named like a sealed cell
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [account_number], sealed_columns: [account_number]}
+  - {name: account_number_1, type: sealed}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

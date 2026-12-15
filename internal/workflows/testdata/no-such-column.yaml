@@ -1,0 +1,17 @@
+name: A column the rows do not have
+system: darwin
+inputs:
+  - {name: accounts, type: rows, columns: [supplier, account_number]}
+steps:
+  - id: each
+    action: Go through the accounts.
+    for_each:
+      rows: accounts
+      steps:
+        - id: iban
+          action: Type the IBAN.
+          set:
+            window: Finance
+            role: textbox
+            name: IBAN
+            value: ${{ row.iban }}

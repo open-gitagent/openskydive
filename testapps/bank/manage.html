@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Manage Bank Accounts</title>
+<style>
+body{font:13px Arial,sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#2b3a4a;color:#fff;padding:.6em 1.2em}header h1{font-size:18px;margin:0}
+main{padding:1em 1.2em}section{background:#fff;border:1px solid #cfd6dd;padding:.8em 1em;margin-bottom:1em}
+h2{font-size:15px;margin:.2em 0 .8em}.field{display:inline-block;margin:0 1.5em .6em 0}.field label{display:block;margin-bottom:.2em}
+input{font:inherit;padding:.25em;border:1px solid #9aa5b1}button,a.button{font:inherit;padding:.3em .9em;border:1px solid #7a8794;background:#eef1f4;color:#222;text-decoration:none;cursor:pointer}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #cfd6dd;padding:.3em .5em;text-align:left}th{background:#e8ecf0}
+.confirm{background:#e8f5e9;border:1px solid #9ccc9f;padding:.5em .8em;margin-bottom:1em}
+</style></head><body>
+<header><h1>Manage Bank Accounts</h1></header>
+<main>
+{{if .Created}}<p class="confirm" role="status">Bank account {{.Created}} was created.</p>{{end}}
+<section aria-labelledby="search-title">
+  <h2 id="search-title">Search</h2>
+  <form method="get" action="{{.Base}}/" autocomplete="off">
+    <div class="field"><label for="name">Account Name</label><input id="name" name="name" value="{{.Name}}"></div>
+    <div class="field"><label for="number">Account Number</label><input id="number" name="number" value="{{.Number}}"></div>
+    <div class="field"><label for="bank">Bank Name</label><input id="bank" name="bank" value="{{.Bank}}"></div>
+    <div><button type="submit">Search</button> <a class="button" href="{{.Base}}/">Reset</a></div>
+  </form>
+</section>
+<section aria-labelledby="results-title">
+  <h2 id="results-title">Search Results</h2>
+  <p><a class="button" href="{{.Base}}/create" role="button">Create</a></p>
+  <table aria-label="Search Results">
+    <thead><tr><th>Account Name</th><th>Account Number</th><th>Bank Name</th><th>Bank Number</th><th>Branch Name</th><th>Country</th><th>Currency</th><th>Account Type</th><th>Start Date</th><th>Cash GL Account</th></tr></thead>
+    <tbody>{{if not .Searched}}<tr><td colspan="10">No search conducted.</td></tr>{{else}}{{range .Rows}}
+      <tr><td>{{.Name}}</td><td>{{.Number}}</td><td>{{.Bank}}</td><td>{{.BankNumber}}</td><td>{{.Branch}}</td><td>{{.Country}}</td><td>{{.Currency}}</td><td>{{.Type}}</td><td>{{.StartDate}}</td><td>{{.CashGL}}</td></tr>{{else}}
+      <tr><td colspan="10">No results found.</td></tr>{{end}}{{end}}</tbody>
+  </table>
+</section>
+</main>
+</body></html>

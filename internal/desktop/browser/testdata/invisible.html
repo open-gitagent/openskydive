@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Invisible</title></head>
+<body>
+  <!-- A bar made invisible (visibility: hidden) that keeps one button
+       visible, as a toolbar that shows its menu button alone: what is in
+       an invisible element can be made visible again, unlike what is in
+       one not shown at all (display: none). -->
+  <div id="bar" style="visibility: hidden">
+    <span>Bar title</span>
+    <button type="button" style="visibility: visible">Open menu</button>
+    <button type="button">Hidden action</button>
+  </div>
+  <div style="display: none">
+    <button type="button" style="visibility: visible">Never shown</button>
+  </div>
+</body>
+</html>

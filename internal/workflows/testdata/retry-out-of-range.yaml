@@ -1,0 +1,7 @@
+name: A retry out of range
+system: windows
+steps:
+  - id: pick
+    action: Pick the bank.
+    click: {window: Create Bank Account, role: radio, name: Select}
+    retry: {times: 50, every: soon}

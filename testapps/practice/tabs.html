@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Practice: two tabs</title>
+<link rel="stylesheet" href="practice.css"></head>
+<body>
+  <h1>Customer</h1>
+  <!-- Two tabs, each with a field: the second tab's field is not on the
+       page until its tab is pressed. A save starts a new customer on the
+       first tab. -->
+  <div role="tablist" aria-label="Customer">
+    <button type="button" role="tab" id="tab-personal" aria-selected="true" aria-controls="personal">Personal</button>
+    <button type="button" role="tab" id="tab-address" aria-selected="false" aria-controls="address">Address</button>
+  </div>
+  <div role="tabpanel" id="personal" aria-labelledby="tab-personal"><label for="name">Name</label> <input id="name"></div>
+  <div role="tabpanel" id="address" aria-labelledby="tab-address" class="hidden"><label for="city">City</label> <input id="city"></div>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    function show(which) {
+      for (const p of ["personal", "address"]) {
+        document.getElementById(p).classList.toggle("hidden", p !== which);
+        document.getElementById("tab-" + p).setAttribute("aria-selected", String(p === which));
+      }
+    }
+    document.getElementById("tab-personal").onclick = () => show("personal");
+    document.getElementById("tab-address").onclick = () => show("address");
+    // saved is every customer saved, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => {
+      saved.push(document.getElementById("name").value + " | " + document.getElementById("city").value);
+      document.getElementById("name").value = "";
+      document.getElementById("city").value = "";
+      show("personal");
+    };
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+name: An if with no condition
+system: windows
+steps:
+  - id: large-amount
+    action: Large payments need approval.
+    if:
+      then:
+        - id: approve
+          action: Ask for approval.
+          click: {window: Finance, role: button, name: Approve}

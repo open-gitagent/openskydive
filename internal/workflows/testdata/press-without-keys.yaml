@@ -1,0 +1,6 @@
+name: A press with no keys
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    press: {window: Finance}

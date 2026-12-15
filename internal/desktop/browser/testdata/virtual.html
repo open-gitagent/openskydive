@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Virtual list</title>
+<style>
+  #list { position: relative; height: 160px; width: 320px; overflow-y: auto; border: 1px solid #888; }
+  .row { position: absolute; left: 0; height: 25px; width: 100%; display: flex; gap: 8px; align-items: center; }
+  .place { color: #888; font-size: 11px; }
+</style></head>
+<body>
+  <h1>People</h1>
+  <!-- A virtualized list: of its thousand rows only those in its view,
+       and two either side, are in the page; each row shows its place. -->
+  <div id="list" role="list"><div id="room"></div></div>
+  <p>Picked: <span id="picked"></span></p>
+  <p><button type="button" id="save">Save</button></p>
+  <script>
+    const ROWS = 1000, HIGH = 25, EXTRA = 2;
+    const list = document.getElementById("list");
+    const room = document.getElementById("room");
+    room.style.height = ROWS * HIGH + "px";
+    // name is the person on row i, from 0.
+    const name = (i) => "Person " + String(i + 1).padStart(4, "0");
+    // draw puts in the page the rows the view shows, and two either side.
+    function draw() {
+      const first = Math.max(0, Math.floor(list.scrollTop / HIGH) - EXTRA);
+      const last = Math.min(ROWS - 1, Math.ceil((list.scrollTop + list.clientHeight) / HIGH) + EXTRA);
+      room.replaceChildren();
+      for (let i = first; i <= last; i++) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.setAttribute("role", "listitem");
+        row.style.top = i * HIGH + "px";
+        row.innerHTML = `<span>${name(i)}</span><span class="place">${i + 1} of ${ROWS}</span><button type="button">Pick</button>`;
+        row.querySelector("button").onclick = () => { document.getElementById("picked").textContent = name(i); };
+        room.append(row);
+      }
+    }
+    list.addEventListener("scroll", draw);
+    draw();
+    // saved is the person picked at every save, in order.
+    const saved = [];
+    document.getElementById("save").onclick = () => saved.push(document.getElementById("picked").textContent);
+    function held() { return saved.join("; "); }
+  </script>
+</body>
+</html>

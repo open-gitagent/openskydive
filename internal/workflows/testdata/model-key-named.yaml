@@ -1,0 +1,10 @@
+name: The agent's own key
+system: windows
+steps:
+  - id: key
+    action: Type the key.
+    set:
+      window: Settings
+      role: textbox
+      name: Key
+      value: ⟪openai-api-key⟫

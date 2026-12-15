@@ -1,0 +1,8 @@
+name: A column with a name that breaks the rule
+system: windows
+inputs:
+  - {name: accounts, type: rows, columns: [Account Number]}
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

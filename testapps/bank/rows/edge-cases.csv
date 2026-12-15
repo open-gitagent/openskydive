@@ -1,0 +1,6 @@
+country,bank,bank_number,branch,account_name,account_number,currency,start_date
+United States,XB National,021000018,Downtown,Payroll USD,4410003,USD,11/12/26
+United States,XB Union,322271627,Main Branch,Collections EUR,4410004,EUR,11/12/26
+Canada,Harbor Savings Bank,000312346,Airport,Canada Ops CAD,4410005,CAD,11/12/26
+United States,XB National,021000021,Midtown North,Reserve USD,4410006,USD,11/12/26
+United States,XB National,999999999,Main Branch,Unknown Bank USD,4410007,USD,11/12/26

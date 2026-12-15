@@ -1,0 +1,8 @@
+name: A time limit below 0
+system: windows
+limits:
+  max_minutes: -5
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

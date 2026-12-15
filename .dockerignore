@@ -1,0 +1,11 @@
+# What never goes into an image's build, in any folder: secrets, what is
+# built, and what each person keeps on their own machine.
+**/.env
+**/.env.*
+**/console.env
+**/node_modules
+.git
+bin
+dist
+web/dist
+.claude

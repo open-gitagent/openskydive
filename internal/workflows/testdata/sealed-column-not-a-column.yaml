@@ -1,0 +1,11 @@
+name: A sealed column that is not a column
+system: linux
+inputs:
+  - name: accounts
+    type: rows
+    columns: [supplier, account_number]
+    sealed_columns: [iban]
+steps:
+  - id: open
+    action: Open the finance app.
+    open: {app: Finance}

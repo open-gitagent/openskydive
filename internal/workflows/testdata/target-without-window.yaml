@@ -1,0 +1,6 @@
+name: A target with no window
+system: windows
+steps:
+  - id: save
+    action: Save the form.
+    click: {role: button, name: Save}

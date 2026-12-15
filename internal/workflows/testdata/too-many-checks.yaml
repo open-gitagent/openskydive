@@ -1,0 +1,23 @@
+name: More checks than the driver keeps reads
+system: windows
+steps:
+  - id: submit
+    action: Submit the form.
+    click: {window: Finance, role: button, name: Submit}
+    expect:
+      - {role: textbox, name: Field 1}
+      - {role: textbox, name: Field 2}
+      - {role: textbox, name: Field 3}
+      - {role: textbox, name: Field 4}
+      - {role: textbox, name: Field 5}
+      - {role: textbox, name: Field 6}
+      - {role: textbox, name: Field 7}
+      - {role: textbox, name: Field 8}
+      - {role: textbox, name: Field 9}
+      - {role: textbox, name: Field 10}
+      - {role: textbox, name: Field 11}
+      - {role: textbox, name: Field 12}
+      - {role: textbox, name: Field 13}
+      - {role: textbox, name: Field 14}
+      - {role: textbox, name: Field 15}
+      - {role: textbox, name: Field 16}

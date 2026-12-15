@@ -1,0 +1,127 @@
+# Adds each supplier's bank account in the finance app's Bank Account form.
+name: Add supplier bank accounts
+description: >
+  Signs in to the finance app, then for each row fills the Bank Account form
+  and submits it once the form shows exactly that row.
+system: windows
+inputs:
+  - name: company
+    type: text
+    default: Acme Ltd
+  - name: approver_pin
+    type: sealed
+  - name: accounts
+    type: rows
+    columns: [supplier, bank, branch, account_number, amount]
+    sealed_columns: [account_number]
+error_handling:
+  on_step_failure: skip
+limits:
+  max_steps: 400
+  max_minutes: 60
+steps:
+  - id: open-finance
+    action: Open the finance app.
+    open:
+      app: Finance
+  - id: password
+    action: Type the finance app's password.
+    set:
+      window: Sign In
+      role: textbox
+      name: Password
+      value: ⟪finance-password⟫
+  - id: sign-in
+    action: Sign in to the company.
+    click:
+      window: Sign In
+      role: button
+      name: Sign In
+    expect:
+      - {role: combobox, name: Company, value: "${{ inputs.company }}"}
+    after:
+      - window: Finance
+        role: text
+        name: Company
+        value: ${{ inputs.company }}
+    timeout: 30s
+  - id: each-account
+    action: Add each supplier's bank account.
+    for_each:
+      rows: accounts
+      steps:
+        - id: new-account
+          action: Open a new Bank Account form.
+          click: {window: Bank Accounts, role: button, name: New}
+        - id: supplier
+          action: Type the supplier.
+          set:
+            window: New Bank Account
+            role: textbox
+            name: Supplier
+            value: ${{ row.supplier }}
+        - id: branch-lookup
+          action: Find the bank's branch in the lookup and keep its sort code.
+          find:
+            window: New Bank Account
+            role: cell
+            name: Sort Code
+            row: ["${{ row.bank }}", "${{ row.branch }}"]
+            capture: sort_code
+        - id: sort-code
+          action: Type the sort code.
+          set:
+            window: New Bank Account
+            role: textbox
+            name: Sort Code
+            value: ${{ captured.sort_code }}
+            by: keys
+        - id: account-number
+          action: Type the account number.
+          set:
+            window: New Bank Account
+            role: textbox
+            name: Account Number
+            value: ${{ row.account_number }}
+        - id: large-amount
+          action: Large payments need the approver's PIN.
+          if:
+            when: ${{ row.amount > 10000 }}
+            then:
+              - id: approver-pin
+                action: Type the approver's PIN.
+                set:
+                  window: New Bank Account
+                  role: textbox
+                  name: Approver PIN
+                  value: ${{ inputs.approver_pin }}
+        - id: leave-field
+          action: Leave the field so the form checks it.
+          press:
+            window: New Bank Account
+            role: textbox
+            name: Account Number
+            keys: tab
+        - id: submit
+          action: Submit the bank account.
+          guide: The form shows a green bar once the account is saved.
+          click:
+            window: New Bank Account
+            role: button
+            name: Submit
+          expect:
+            - {role: textbox, name: Supplier, value: "${{ row.supplier }}"}
+            - {role: textbox, name: Account Number, value: "${{ row.account_number }}"}
+            - {role: checkbox, name: Active, checked: true}
+          after:
+            - window: Bank Accounts
+              role: text
+              name: Status
+              value: Saved
+          timeout: 20s
+        - id: form-closed
+          action: Wait for the form to close.
+          wait_for:
+            window: New Bank Account
+            gone: true
+          timeout: 10s

@@ -1,0 +1,6 @@
+name: An open that names no app
+system: windows
+steps:
+  - id: open
+    action: Open the finance site.
+    open: {urls: ["https://finance.example.com"]}

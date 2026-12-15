@@ -1,0 +1,6 @@
+name: Pay a supplier
+system: windows
+steps:
+  - id: sort-code
+    action: Type the sort code.
+    set: {window: Payment, role: textbox, name: Sort Code, value: 012345}

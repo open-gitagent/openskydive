@@ -1,0 +1,6 @@
+name: An nth below 1
+system: windows
+steps:
+  - id: pick
+    action: Pick the last match.
+    click: {window: Suppliers, role: cell, name: Supplier, nth: -1}

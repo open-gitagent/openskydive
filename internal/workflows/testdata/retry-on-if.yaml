@@ -1,0 +1,14 @@
+name: A retry on an if
+system: windows
+inputs:
+  - {name: amount, type: text}
+steps:
+  - id: large
+    action: Large payments need approval.
+    if:
+      when: ${{ inputs.amount > 10000 }}
+      then:
+        - id: approve
+          action: Ask for approval.
+          click: {window: Finance, role: button, name: Approve}
+    retry: {times: 2, every: 1s}

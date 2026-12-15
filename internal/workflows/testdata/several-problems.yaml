@@ -1,0 +1,13 @@
+description: Many problems at once.
+inputs:
+  - {name: accounts, type: rows, columns: [supplier]}
+  - {name: payees, type: rows, columns: [payee]}
+  - {name: Pin, type: sealed}
+steps:
+  - action: Open the finance app.
+    open: {app: Finance}
+  - id: no-sort-code
+    action: ""
+    if:
+      when: ${{ captured.sort_code == '' }}
+      then: []
