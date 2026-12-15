@@ -9,6 +9,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/open-gitagent/openskydive/internal/model"
 	"github.com/open-gitagent/openskydive/internal/protocol"
@@ -44,7 +46,7 @@ func (t *liveTalk) turn(ctx context.Context, text string, row int, step string) 
 	}
 	said := ""
 	for range maxRounds {
-		reply, err := t.open.Respond(ctx)
+		reply, err := t.respond(ctx)
 		if err != nil {
 			return "", errors.New(a.hide(err.Error()))
 		}
@@ -69,6 +71,52 @@ func (t *liveTalk) turn(ctx context.Context, text string, row int, step string) 
 		}
 	}
 	return "", fmt.Errorf("the agent called tools %d times without an answer", maxRounds)
+}
+
+// heardEvery is how often a live agent looks, while its model answers,
+// for something the person said meanwhile.
+const heardEvery = 50 * time.Millisecond
+
+// respond waits for the model's answer. When the person says something
+// while it is being made, the answer is cancelled, their words are added
+// to the conversation and a new answer is asked for: a change of mind
+// does not wait for the action the model was about to ask for.
+func (t *liveTalk) respond(ctx context.Context) (model.Reply, error) {
+	for {
+		answered := make(chan struct{})
+		go t.cancelWhenTold(ctx, answered)
+		reply, err := t.open.Respond(ctx)
+		close(answered)
+		if !errors.Is(err, model.ErrCancelled) {
+			return reply, err
+		}
+		if err := t.open.Say(ctx, "While you were answering, the person said: "+t.a.hide(strings.Join(t.a.told(), "\n"))+"\nDo as they say."); err != nil {
+			return model.Reply{}, err
+		}
+	}
+}
+
+// cancelWhenTold cancels the answer under way once the person has said
+// something the agent has not read, and returns when the answer is there.
+func (t *liveTalk) cancelWhenTold(ctx context.Context, answered <-chan struct{}) {
+	if t.a.unread == nil {
+		return
+	}
+	tick := time.NewTicker(heardEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-answered:
+			return
+		case <-tick.C:
+			if t.a.unread() {
+				if err := t.open.Cancel(ctx); err != nil {
+					t.a.lg.Printf("cancel the agent's answer: %v", err)
+				}
+				return
+			}
+		}
+	}
 }
 
 // give adds the answers of calls to the conversation, then the newest of

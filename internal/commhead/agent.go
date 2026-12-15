@@ -86,12 +86,13 @@ type sessionAgent interface {
 // there is none: gitagent, in a folder of its own that holds the
 // session's agent definition and gitagent's settings; or Comm Head's own
 // loop, when the agent asks for it or gitagent is not installed, which a
-// message then says. stop reports a person's stop of a chat's task, nil
+// message then says. told gives what a person told the agent, and unread
+// whether there is any of it. stop reports a person's stop of a chat's task, nil
 // outside a chat; waited how long the chat has waited for a person's
 // approvals, nil outside a chat. It is nil, with why, when the session was
 // sent with none, the computer cannot run one, or the definition breaks a
 // rule. done removes gitagent's folder once the session has ended.
-func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKey string, g *guard.Guard, told func() []string, stop func() bool,
+func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKey string, g *guard.Guard, told func() []string, unread, stop func() bool,
 	waited func() time.Duration) (a sessionAgent, why string, done func()) {
 	done = func() {}
 	harness := s.Agent.Harness
@@ -108,7 +109,7 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 		return nil, "its definition breaks a rule: " + strings.ReplaceAll(err.Error(), "\n", "; "), done
 	}
 	common := agentSession{guard: g, tools: ag.tools, limit: stepLimit, idle: ag.idle, lg: ag.lg,
-		told: told, stopAsked: stop, waited: waited, answers: s.Answers}
+		told: told, unread: unread, stopAsked: stop, waited: waited, answers: s.Answers}
 	asked := harness == protocol.HarnessOwn || harness == protocol.HarnessLive
 	if asked || len(ag.command) == 0 {
 		client, ok := model.For(connector, serviceBase(ag.addresses[connector]), key)
@@ -176,6 +177,9 @@ type agentSession struct {
 	// stops its next tool call, whose answer gives it; nil when nobody can
 	// tell it.
 	told func() []string
+	// unread reports whether told has something to give; nil when nobody
+	// can tell the agent anything.
+	unread func() bool
 	// stopAsked reports, once, that a person stopped a chat's task; nil
 	// outside a chat.
 	stopAsked func() bool

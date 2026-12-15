@@ -133,7 +133,7 @@ func TestEveryRouteAsksForTheAccessTokenWhenOneIsSet(t *testing.T) {
 		return w
 	}
 	for _, route := range []struct{ method, path string }{
-		{http.MethodGet, "/v1/health"}, {http.MethodGet, "/v1/screen"}, {http.MethodPost, "/v1/sessions"},
+		{http.MethodGet, "/v1/health"}, {http.MethodGet, "/v1/screen"}, {http.MethodGet, "/v1/screen/stream"}, {http.MethodPost, "/v1/sessions"},
 		{http.MethodGet, "/v1/sessions/s1/events"}, {http.MethodPost, "/v1/sessions/s1/stop"}, {http.MethodPost, "/v1/sessions/s1/answer"},
 		{http.MethodPost, "/v1/sessions/s1/steer"}, {http.MethodDelete, "/v1/sessions/s1"}, {http.MethodPost, "/v1/vault/test"},
 		{http.MethodPut, "/v1/vault"}, {http.MethodPut, "/v1/settings"}, {http.MethodPost, "/v1/recordings"},

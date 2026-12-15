@@ -132,7 +132,7 @@ internal/console/
   computers.go      /api/computers: add, change, confirm, remove, health check, vault settings, screenshots setting
   pinned.go         reaching a computer's Comm Head: https, its certificate checked against the pin
   vault.go          /api/computers/{id}/vault-test
-  screen.go         /api/computers/{id}/screen, each watch audited
+  screen.go         /api/computers/{id}/screen and its stream, each watch audited
   targets.go        /api/computers/{id}/targets, the target check
   workflows.go      /api/workflows; draft.go, the draft from words; fixes.go, the fixes runs suggest
   recordings.go     /api/recordings; review.go, the review agent's reading of a draft
@@ -152,7 +152,7 @@ internal/commhead/
   play.go           what a session plays: its workflow, through the runner and the guard; or its instruction, as a chat
   recordings.go     /v1/recordings and its events
   health.go         /v1/health
-  screen.go         /v1/screen: a picture of the screen for a person watching
+  screen.go         /v1/screen and /v1/screen/stream: the screen for a person watching
   targets.go        /v1/targets: the target check, read-only
   vault.go          /v1/vault and /v1/vault/test
   settings.go       /v1/settings: screenshots on or off
@@ -301,6 +301,7 @@ web page's origin refused (`internal/access`):
 | `PUT /api/computers/{id}/vault`, `POST /api/computers/{id}/vault-test` | Its vault settings, nothing secret, sent to its Comm Head; ask its Comm Head to test its vault |
 | `PUT /api/computers/{id}/settings` | Its screenshots on or off, sent to its Comm Head, which keeps them; between sessions only |
 | `GET /api/computers/{id}/screen` | A picture of its screen, live; each watch kept in the audit log |
+| `GET /api/computers/{id}/screen/stream` | Its screen as it changes, one answer that stays open; the watch kept in the audit log |
 | `POST /api/computers/{id}/targets` | The target check: how its screen shows each step's target of a saved workflow now; nothing is played |
 | `GET/POST /api/workflows`, `GET/PUT /api/workflows/{id}`, `GET /api/workflows/{id}/versions/{n}` | List, save, version workflows; a save names the version it changed, `409` when another was saved since |
 | `POST /api/workflows/draft` | A first draft of a workflow from a task in words, written by a model, read by the format, never saved |
@@ -325,6 +326,7 @@ the access token:
 |---|---|
 | `GET /v1/health` | Version, protocols it speaks, driver and gitagent state, vault, screenshots |
 | `GET /v1/screen` | A picture of the screen for a person watching; never given to a session or a model |
+| `GET /v1/screen/stream` | The screen as it changes, each changed picture a JPEG in one answer that stays open; for a person watching alone |
 | `POST /v1/targets` | The target check: a workflow's targets looked for on the screen as it is, through a guard that lets only reads go; refused while a session or a recording runs |
 | `POST /v1/sessions` | Take a session: `{agent_id, agent (the definition's files), workflow, rows, permissions}`; the workflow names its secrets |
 | `GET /v1/sessions/{id}/events` | Event stream (SSE): steps, tool calls, approvals, messages, results |

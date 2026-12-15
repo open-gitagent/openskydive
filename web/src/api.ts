@@ -691,14 +691,54 @@ export function startChat(computer: string, agent: string, instruction: string, 
   return call<Session>("POST", at("sessions"), { computer, mode: chat, agent, instruction, permissions });
 }
 
-// screenOf is a picture of the computer's screen as its Comm Head takes it.
-// signal stops the wait for one nobody watches any more.
-export async function screenOf(id: string, signal: AbortSignal): Promise<Blob> {
-  const res = await fetch(at("computers", id, "screen"), { headers: authorized({}), signal });
-  if (!res.ok) {
+// watchScreen reads the computer's screen as it changes, from one answer
+// that stays open, and gives each new picture to onFrame. It returns when
+// the computer ends the stream, and signal stops it. The answer is a
+// run of parts, each a few header lines, an empty line and a JPEG of the
+// length its headers say.
+export async function watchScreen(id: string, signal: AbortSignal, onFrame: (picture: Blob) => void): Promise<void> {
+  const res = await fetch(at("computers", id, "screen", "stream"), { headers: authorized({}), signal });
+  if (!res.ok || !res.body) {
     throw await failure(res);
   }
-  return res.blob();
+  const reader = res.body.getReader();
+  let kept = new Uint8Array(0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return;
+    }
+    const joined = new Uint8Array(kept.length + value.length);
+    joined.set(kept);
+    joined.set(value, kept.length);
+    kept = joined;
+    for (;;) {
+      const head = headersEnd(kept);
+      if (head < 0) {
+        break;
+      }
+      const length = Number(/content-length: *(\d+)/i.exec(new TextDecoder().decode(kept.subarray(0, head)))?.[1]);
+      if (!Number.isFinite(length)) {
+        throw new Error("The screen's stream is not in the form the Console sends");
+      }
+      if (kept.length < head + length + 2) {
+        break;
+      }
+      onFrame(new Blob([kept.slice(head, head + length)], { type: "image/jpeg" }));
+      kept = kept.slice(head + length + 2);
+    }
+  }
+}
+
+// headersEnd is where a part's headers end in bytes, just after their
+// empty line, or -1 when the empty line has not come yet.
+function headersEnd(bytes: Uint8Array): number {
+  for (let i = 3; i < bytes.length; i++) {
+    if (bytes[i - 3] === 13 && bytes[i - 2] === 10 && bytes[i - 1] === 13 && bytes[i] === 10) {
+      return i + 1;
+    }
+  }
+  return -1;
 }
 
 // testVault asks the computer's Comm Head to test its vault.

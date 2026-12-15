@@ -51,6 +51,42 @@ func TestAComputersScreenIsShownAndTheWatchKept(t *testing.T) {
 	}
 }
 
+// screenStream is the pretend Comm Head's stream of its screen: two parts.
+const screenStream = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 3\r\n\r\none\r\n" +
+	"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 3\r\n\r\ntwo\r\n"
+
+// TestAComputersScreenIsStreamedAndTheWatchKept checks that the Console
+// passes on its computer's stream of its screen as it is, in the form the
+// computer sent it, keeps the watch in the audit log once, and says why
+// when the computer gives no picture.
+func TestAComputersScreenIsStreamedAndTheWatchKept(t *testing.T) {
+	head := startCommHead(t, false, false)
+	srv := startConsole(t, "")
+	c := add(t, srv, body(t, map[string]string{"name": "Finance AVD", "address": head.srv.URL}))
+	for range 2 {
+		res, err := srv.Client().Get(srv.URL + "/api/computers/" + c.ID + "/screen/stream")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got bytes.Buffer
+		got.ReadFrom(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "multipart/x-mixed-replace; boundary=frame" || got.String() != screenStream {
+			t.Fatalf("answered %s, %s: %q", res.Status, res.Header.Get("Content-Type"), got.String())
+		}
+	}
+	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); strings.Count(audit, "computer.watch") != 1 {
+		t.Errorf("want one watch in the audit log: %s", audit)
+	}
+	head.mu.Lock()
+	head.noShots = true
+	head.mu.Unlock()
+	status, got := do(t, srv, http.MethodGet, "/api/computers/"+c.ID+"/screen/stream", "")
+	if status != http.StatusConflict || !strings.Contains(got, "screenshots are turned off") {
+		t.Errorf("answered %d %s, want 409 saying screenshots are turned off", status, got)
+	}
+}
+
 // TestAScreenTheComputerCannotGiveSaysWhy checks that when the computer
 // gives no picture, the Console says why, and keeps no watch.
 func TestAScreenTheComputerCannotGiveSaysWhy(t *testing.T) {

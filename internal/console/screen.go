@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -119,5 +120,66 @@ func showScreen(p parts, tokenAsked bool) routeFunc {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(picture)
 		return nil
+	}
+}
+
+// streamScreen answers GET /api/computers/{id}/screen/stream: the
+// computer's screen as it changes, passed on from its Comm Head as it
+// comes, one JPEG after another in an answer that stays open until the
+// person stops watching; 502 with the computer's reason when it gives no
+// picture. The watch is kept in the audit log before anything is shown,
+// as showScreen keeps one.
+func streamScreen(p parts, tokenAsked bool) routeFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		ctx := r.Context()
+		c, err := p.reg.Get(ctx, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		req, err := commHeadRequest(ctx, c, http.MethodGet, "/v1/screen/stream", nil)
+		if err != nil {
+			return fmt.Errorf("ask the computer's Comm Head: %w", err)
+		}
+		res, err := doCommHead(c, req)
+		switch {
+		case errors.Is(err, errNotSent):
+			return &commHeadFailed{err}
+		case err != nil:
+			return &commHeadFailed{fmt.Errorf("%w: %w", errNotReached, err)}
+		}
+		defer res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			why, _ := io.ReadAll(io.LimitReader(res.Body, maxBody))
+			if res.StatusCode == http.StatusConflict {
+				return fmt.Errorf("%w: %s", errNoPicture, reasonIn(why))
+			}
+			return &commHeadRefused{"show its screen", http.StatusText(res.StatusCode), reasonIn(why)}
+		}
+		keep := func() error {
+			e := store.AuditEntry{Actor: actorOf(tokenAsked), Action: "computer.watch", Subject: c.ID, Detail: cmp.Or(c.Name, c.ID)}
+			return p.st.AddAudit(context.WithoutCancel(ctx), e)
+		}
+		if err := p.watched.shown(ctx, c.ID, time.Now(), keep); err != nil {
+			return err
+		}
+		// The stream's end is the watch's last picture, so a picture asked
+		// for soon after belongs to the same watch.
+		defer func() { p.watched.shown(context.WithoutCancel(ctx), c.ID, time.Now(), keep) }()
+		w.Header().Set("Content-Type", res.Header.Get("Content-Type"))
+		w.Header().Set("Cache-Control", "no-store")
+		out := http.NewResponseController(w)
+		part := make([]byte, 64<<10)
+		for {
+			n, err := res.Body.Read(part)
+			if n > 0 {
+				if _, err := w.Write(part[:n]); err != nil {
+					return nil
+				}
+				out.Flush()
+			}
+			if err != nil {
+				return nil
+			}
+		}
 	}
 }

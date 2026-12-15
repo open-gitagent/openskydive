@@ -176,6 +176,13 @@ func (c *pretendCommHead) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(screenPicture)
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/screen/stream":
+		if c.noShots {
+			http.Error(w, `{"error": "screenshots are turned off on this computer"}`, http.StatusConflict)
+			return
+		}
+		w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+		w.Write([]byte(screenStream))
 	case r.Method == http.MethodDelete:
 		c.forgot = true
 		w.WriteHeader(http.StatusNoContent)

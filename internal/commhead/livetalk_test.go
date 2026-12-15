@@ -24,8 +24,11 @@ import (
 
 // pretendLive is a pretend real-time service: it answers each request for
 // a response with the next reply of its script, and keeps each event it
-// is sent and how many conversations were opened.
+// is sent and how many conversations were opened. A reply that neither
+// says nor calls anything is held back until the response is cancelled.
 type pretendLive struct {
+	// asked is called each time a response is asked for, when not nil.
+	asked  func()
 	mu     sync.Mutex
 	script []modelReply
 	opened int
@@ -65,7 +68,15 @@ func (p *pretendLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch e["type"] {
 		case "session.update":
 			answer = map[string]any{"type": "session.updated"}
+		case "response.cancel":
+			answer = map[string]any{"type": "response.done", "response": map[string]any{"status": "cancelled"}}
 		case "response.create":
+			if p.asked != nil {
+				p.asked()
+			}
+			if next.Say == "" && next.Call == "" {
+				continue
+			}
 			item := map[string]any{"type": "message", "content": []any{map[string]string{"type": "output_text", "text": next.Say}}}
 			if next.Call != "" {
 				item = map[string]any{"type": "function_call", "name": next.Call, "call_id": "call-" + next.Call, "arguments": next.Args}
@@ -207,6 +218,52 @@ func TestAStepIsTakenInTheLiveHarness(t *testing.T) {
 		if strings.Contains(e.Text, "4412-9") {
 			t.Errorf("an event holds the sealed value: %+v", e)
 		}
+	}
+}
+
+// TestWordsSaidMidAnswerCancelIt checks a change of mind in a live chat:
+// what the person says while the model is still answering cancels that
+// answer, and their words go into the conversation before a new one is
+// asked for.
+func TestWordsSaidMidAnswerCancelIt(t *testing.T) {
+	r := newLiveRig(t, []modelReply{{}, {Say: "I used the other account."}})
+	var mu sync.Mutex
+	var said []string
+	r.service.asked = func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.service.opened == 1 && said == nil {
+			said = []string{"Use the other account."}
+		}
+	}
+	r.agent.unread = func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(said) > 0
+	}
+	r.agent.told = func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		told := said
+		said = []string{}
+		return told
+	}
+	outcome, why := r.agent.Chat(context.Background(), "Pay the invoice.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if cancels := r.service.sent("response.cancel"); strings.Count(cancels, "response.cancel") != 1 {
+		t.Errorf("the answer was cancelled: %s", cancels)
+	}
+	if items := r.service.sent("conversation.item.create"); !strings.Contains(items, "While you were answering, the person said: Use the other account.") {
+		t.Errorf("the conversation did not hold the person's words:\n%s", items)
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
+		return e.Kind == protocol.KindMessage && e.Text == "I used the other account."
+	}) {
+		t.Errorf("the agent did not answer after the person's words: %+v", r.events)
 	}
 }
 

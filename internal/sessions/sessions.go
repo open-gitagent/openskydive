@@ -93,6 +93,14 @@ func (s *Session) Listen(scrub func(string) string) {
 	s.listen = scrub
 }
 
+// Unread reports whether a person told the session's agent something it
+// has not read yet, which Told then gives.
+func (s *Session) Unread() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.told) > 0
+}
+
 // Told gives what a person told the session's agent since it last asked,
 // in order, once each: the agent reads it before its next tool call.
 func (s *Session) Told() []string {

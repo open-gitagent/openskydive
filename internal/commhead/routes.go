@@ -16,6 +16,7 @@ func routes(d *Driver, c *sessions.Computer, v *heldVault, cfg Config) http.Hand
 	mux := http.NewServeMux()
 	mux.Handle("GET /v1/health", health(d, v, cfg.Build, len(cfg.GitagentCommand) > 0))
 	mux.Handle("GET /v1/screen", screen(d))
+	mux.Handle("GET /v1/screen/stream", screenStream(d))
 	mux.Handle("POST /v1/sessions", takeSession(rec))
 	mux.Handle("GET /v1/sessions/{id}/events", streamEvents(c))
 	mux.Handle("POST /v1/sessions/{id}/stop", stopSession(c))

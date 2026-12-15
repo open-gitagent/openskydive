@@ -51,7 +51,7 @@ func play(d guard.Driver, hv *heldVault, pictures func() bool, ag agentSetup) se
 		if err != nil {
 			return protocol.OutcomeFailed, fmt.Sprintf("the guard cannot take the session: %v", err)
 		}
-		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, nil, nil)
+		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, nil, nil)
 		defer done()
 		// A nil agent in the runner's interface would not be nil, so the
 		// runner is given no agent at all when there is none.
@@ -126,7 +126,7 @@ func chat(ctx context.Context, session *sessions.Session, d guard.Driver, v vaul
 	if err != nil {
 		return protocol.OutcomeFailed, fmt.Sprintf("the guard cannot take the session: %v", err)
 	}
-	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.StopAsked, session.Waited)
+	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited)
 	defer done()
 	if a == nil {
 		return protocol.OutcomeFailed, "a chat needs the agent: " + why
