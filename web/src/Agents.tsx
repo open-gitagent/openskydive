@@ -14,7 +14,7 @@ import {
   type Agent,
   type Offered,
 } from "./api";
-import { errorText, modelChoices, PageHead, Tabs, usualModel, when, type ModelChoice } from "./ui";
+import { errorText, modelChoices, PageHead, Tabs, usualLiveModel, usualModel, when, type ModelChoice } from "./ui";
 
 // Agents is the screen. editing is the agent being changed, "new" for one
 // being added, or null when the editor is closed.
@@ -164,7 +164,11 @@ const starter: Record<string, string> = {
 };
 
 // harnessNames are the harnesses an agent runs in, in words.
-const harnessNames: Record<string, string> = { gitagent: "gitagent (the default)", own: "Comm Head's own loop" };
+const harnessNames: Record<string, string> = {
+  gitagent: "gitagent (the default)",
+  own: "Comm Head's own loop",
+  live: "Live: one open connection to a real-time model",
+};
 
 // AgentEditor adds an agent, or changes agent: the model that runs it and
 // its three files, each on its own tab. choices are the models the
@@ -234,6 +238,19 @@ function AgentEditor({
     }
   }
 
+  // chooseHarness takes the harness h, and with it the usual model of its
+  // kind when the model is still the usual one of the other kind: the live
+  // harness needs a real-time model, the others one that is not.
+  function chooseHarness(h: string) {
+    setHarness(h);
+    setModel((m) => {
+      if (h === "live") {
+        return m.trim() === usualModel ? usualLiveModel : m;
+      }
+      return m.trim() === usualLiveModel ? usualModel : m;
+    });
+  }
+
   const listID = useId();
   return (
     <form className="card form" ref={card} onSubmit={save}>
@@ -258,7 +275,7 @@ function AgentEditor({
       </label>
       <label className="field">
         <span>Harness that runs it</span>
-        <select value={harness} onChange={(e) => setHarness(e.target.value)}>
+        <select value={harness} onChange={(e) => chooseHarness(e.target.value)}>
           {Object.entries(harnessNames).map(([value, words]) => (
             <option key={value} value={value}>
               {words}
@@ -267,7 +284,8 @@ function AgentEditor({
         </select>
         <span className="faint small">
           gitagent runs it beside Comm Head. Its own loop Comm Head runs itself, with the same tools and guard; a computer
-          without gitagent runs every agent there.
+          without gitagent runs every agent there. Live is that loop on one open connection to a real-time model, such as{" "}
+          <code>{usualLiveModel}</code>, which answers fastest.
         </span>
       </label>
       <Tabs tabs={files.map((name): [string, string] => [name, name])} chosen={tab} onChoose={setTab} label="The definition's files" panelClass="form">

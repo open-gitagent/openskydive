@@ -45,9 +45,9 @@ type AgentVersion struct {
 	Model       string
 	Files       map[string]string
 	SavedAt     time.Time
-	// Harness is what runs the agent: protocol.HarnessGitagent or
-	// protocol.HarnessOwn; "" was saved before there was a choice, and
-	// is gitagent.
+	// Harness is what runs the agent: protocol.HarnessGitagent,
+	// protocol.HarnessOwn or protocol.HarnessLive; "" was saved before
+	// there was a choice, and is gitagent.
 	Harness string
 }
 

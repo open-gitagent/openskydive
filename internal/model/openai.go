@@ -23,7 +23,9 @@ const (
 // OpenAI returns a client of the OpenAI connector at address, such as
 // OpenAIAddress, with the account's key.
 func OpenAI(address, key string) *Client {
-	return client("OpenAI", "OpenAI's model", address, key, "/v1/chat/completions", openAIModels)
+	c := client("OpenAI", "OpenAI's model", address, key, "/v1/chat/completions", openAIModels)
+	c.live = "/v1/realtime"
+	return c
 }
 
 // openAIModels lists the account's models (GET /v1/models), each by its

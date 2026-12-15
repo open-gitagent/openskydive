@@ -64,7 +64,7 @@ The system's own place for starting apps: the taskbar and Start menu, the Dock, 
 _Avoid_: shell (that is a command line), start menu (one launcher)
 
 **Harness**:
-The program that runs the agent's turns: sends its messages to the model and its tool calls to the driver. gitagent, beside Comm Head, by default; or Comm Head's own loop, over the model service's completions, where gitagent is not installed or the agent definition asks for it.
+The program that runs the agent's turns: sends its messages to the model and its tool calls to the driver. gitagent, beside Comm Head, by default; or Comm Head's own loop, over the model service's completions, where gitagent is not installed or the agent definition asks for it; or live, that loop over one open connection to a real-time model, when the definition asks for it.
 _Avoid_: engine, runtime
 
 ### What runs

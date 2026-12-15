@@ -80,7 +80,11 @@ Health gives `gitagent` `stopped` when it is installed beside Comm Head, and
 `""` when not, so the Console can say which harness an agent runs in there:
 gitagent is started for each step handed to the agent, not kept running;
 without it, the agent runs in Comm Head's own loop (the gitagent
-note). Either needs the vault to hold the key of the agent's model.
+note). Either needs the vault to hold the key of the agent's model. An
+agent whose definition asks for the live harness runs in that loop over
+one open connection to a real-time model, kept for the whole chat (ADR
+0019): it is told the same rules, and to act at once without saying first
+what it will do.
 
 **Inside: `Driver`.** The guard reaches the driver only through it, and the
 runner only through the guard.
@@ -216,6 +220,7 @@ next start.
 | `sessions.go` | The handlers of `/v1/sessions` and the event stream |
 | `agent.go` | Which harness runs a session's agent (`agentFor`: gitagent, or Comm Head's own loop where it is asked for or gitagent is not installed), the rules each is given, and what both share (`agentSession`: text hidden by the guard, a row's answer, a person's stop, the guarded tool answers, a chat's loop) |
 | `ownagent.go` | Comm Head's own loop: the agent's turns over its model's completions with the driver's tools, its conversation kept within bounds (`trim`) (the gitagent note) |
+| `livetalk.go` | The live harness: the own loop's turns over one open connection to a real-time model (`model.Live`), a tool's picture shown after its result |
 | `did.go` | What the agent did for a step, kept whole or not at all, or for a chat's task, as a recording keeps a person's actions (the gitagent note) |
 | `play.go` | What a session plays: its workflow, parsed and bound, its secrets read from the vault, played by the runner through the guard; or its instruction, as a chat with its agent (the gitagent note); why one it cannot play ends failed |
 | `vault.go` | The vault held for sessions to read; opening it from the vault file or Comm Head's settings; `PUT /v1/vault` and `POST /v1/vault/test` |

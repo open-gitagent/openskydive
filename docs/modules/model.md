@@ -8,6 +8,8 @@ driver's tools (ADR 0015). One package, `internal/model`, the only one
 that calls such a service; the Console uses it with the account's keys,
 Comm Head with the key from the computer's vault (ADR 0004). gitagent
 calls the service itself: an agent it runs makes no call through here.
+For an agent in the live harness, it also holds one open conversation
+with a real-time model (ADR 0019).
 
 A **connector** is one service. A definition names what runs it as
 `connector:name`, such as `openai:gpt-5.5`
@@ -22,6 +24,7 @@ A **connector** is one service. A definition names what runs it as
  Console ── GET /api/models ─────── Client.Models ───▶ the service's list
  Console: draft, review, write ──── Client.Complete ─▶ its Chat Completions
  Comm Head: its own loop ────────── Client.Converse ─▶ its Chat Completions, with tools
+ Comm Head: the live harness ────── Client.Live ─────▶ its real-time service, one open connection
 ```
 
 ## Interface
@@ -52,6 +55,18 @@ A **connector** is one service. A definition names what runs it as
   text; `Reply.Calls` are the calls it asks for. A reply with neither text
   nor calls is an error, an empty or blank text counting as none.
   `Complete` is `Converse` with no tools.
+- `Live(ctx, name, instructions, tools) (*Live, error)`: one open
+  conversation with the real-time model `name` (`gpt-realtime-2.1`), over
+  a WebSocket to the service's `/v1/realtime`, the key as `Bearer`. It
+  answers in text. `Say` adds a person's words, `Hear` a clip of their
+  speech (one channel of 16-bit samples, `ClipRate` a second, sent a
+  second at a time and then closed), `Show` a picture with the words that
+  say what it is, `Result` a tool call's result. `Respond` asks for an
+  answer to all of it and waits: a `Reply` as `Converse` gives. `Cancel`
+  ends the response under way, and its `Respond` returns `ErrCancelled`;
+  a cancel that comes too late is no error. `Close` ends the
+  conversation. A connector with no real-time service (`lyzr`) refuses
+  with an error that says so.
 - Errors say which call failed, of which service, and the service's
   reason, on one line of at most 200 bytes: the first line of an error's
   message, or for a validation error each field and message, not what was
@@ -107,6 +122,16 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
 - **Zeros are no usage**: a service may give zeros for tokens it did not
   count; a reply with none, or zeros, says its usage is not known.
 
+- **A WebSocket library, `github.com/coder/websocket`**: the real-time
+  service is reached only over a WebSocket, and the standard library has
+  none. It has no dependencies of its own.
+- **The service does not decide when a person has stopped speaking**: a
+  clip is whole when it is given, so the service's own listening for
+  silence is turned off.
+- **Events are read all the time**, also between responses, so the
+  service's pings are answered and the connection stays open while a
+  person thinks.
+
 ## Where the code is
 
 | File | Holds |
@@ -114,7 +139,8 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
 | `internal/model/model.go` | `Client`, `For`, `Listed`, `Models`, `Complete`, `Converse` and its `Message`, `Call`, `Image`, `Tool`; a service's reasons |
 | `internal/model/openai.go` | The `openai` connector: its address, its list |
 | `internal/model/lyzr.go` | The `lyzr` connector: its address, its list |
-| `internal/model/openai_test.go`, `lyzr_test.go` | Against a pretend service |
+| `internal/model/live.go` | `Live`: the real-time conversation and what is sent over it |
+| `internal/model/openai_test.go`, `lyzr_test.go`, `live_test.go` | Against a pretend service |
 | `internal/console/models.go` | The Console's clients by connector, a model found by its name, `GET /api/models` |
 
 ## Seams to test
@@ -125,6 +151,10 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
   service not reached, no key in any error, a blank answer refused; a
   turn offering tools, sending the calls made, their results and a
   picture, and reading the calls asked for.
+- **`Live`**, against a pretend real-time service that keeps what it is
+  sent: how it opens, words answered with a tool call and then text, a
+  clip in parts, a picture, a response cancelled, a late cancel, each
+  failure's reason without the key, a key refused, no service.
 - **The Console's routes**, against the pretend service: both connectors
   listed, one that refuses its key, no key set; a model named badly or of
   a connector it does not call.
@@ -143,6 +173,14 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
   Completions, given `<NAME>_API_KEY` and `<NAME>_BASE_URL`), so a
   definition may name one, but the Console cannot list its models or
   draft with them, and Comm Head's own loop cannot run it.
-- **No retry**: a call a service drops fails; the person asks again.
+- **No retry**: a call a service drops fails; the person asks again. A
+  live conversation whose connection ends fails its chat; it is not
+  opened again.
+- **A live conversation is trimmed by the service, not by us**: it drops
+  the oldest of a long conversation by itself, old pictures among it only
+  then.
+- **A call of a cancelled response stays in the conversation without a
+  result**: nothing cancels yet, so what the service makes of it is not
+  known.
 - **A long completion and the Console's own limits**: the Console's
   shutdown waits 15 seconds, so a draft under way when it stops is lost.

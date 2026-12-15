@@ -13,7 +13,7 @@ their encoding and their checks; no HTTP.
 |---|---|
 | `version` | The protocol version, `3`. Version 2 added fields an older Comm Head refuses (`agent.harness`, `answers`, `from`, `pause_at`), and version 3 `permission_mode`, so each side says the other needs updating rather than failing on a field |
 | `id` | The session's id, chosen by the Console. A second request with the same id does not start the session twice |
-| `agent` | The agent: its `model`, as `connector:name` (`openai:gpt-5.5`), its name and version, its definition's files (path → content), and `harness`, what runs it (`gitagent`, the default and `""` too, or `own` for Comm Head's own loop, ADR 0015); empty for a workflow played as recorded |
+| `agent` | The agent: its `model`, as `connector:name` (`openai:gpt-5.5`), its name and version, its definition's files (path → content), and `harness`, what runs it (`gitagent`, the default and `""` too, `own` for Comm Head's own loop, ADR 0015, or `live` for that loop over one open connection to a real-time model, ADR 0019); empty for a workflow played as recorded |
 | `workflow` | The workflow to play: its `id`, its saved `version`, and its `file`: the text of its YAML file, exactly as saved |
 | `instruction` | For a session with no workflow, a chat: its first task in words; left out, the agent waits for the person's first message. Never with `workflow` |
 | `inputs` | The workflow's input values, by name: a text or a sealed value |

@@ -6,6 +6,7 @@ module github.com/open-gitagent/openskydive
 go 1.27.0
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/goccy/go-yaml v1.19.2
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/jackc/pgx/v5 v5.13.0

@@ -57,23 +57,26 @@ type Agent struct {
 	Version string            `json:"version"`
 	Files   map[string]string `json:"files"`
 	// Harness is what runs the agent on the computer: HarnessGitagent
-	// ("" too), or HarnessOwn.
+	// ("" too), HarnessOwn or HarnessLive.
 	Harness string `json:"harness,omitempty"`
 }
 
 // The harnesses an agent runs in. gitagent, a program beside Comm Head,
 // is the default; a computer without it runs the agent in Comm Head's
 // own, the loop Comm Head runs itself over the model's completions with
-// the driver's tools, which an agent may also ask for.
+// the driver's tools, which an agent may also ask for. Live is that same
+// loop over one open connection to a real-time model, which takes each
+// thing a person says the moment it comes.
 const (
 	HarnessGitagent = "gitagent"
 	HarnessOwn      = "own"
+	HarnessLive     = "live"
 )
 
 // KnownHarness reports whether h names a harness an agent runs in: "" is
 // gitagent, as an agent saved before there was a choice says.
 func KnownHarness(h string) bool {
-	return h == "" || h == HarnessGitagent || h == HarnessOwn
+	return h == "" || h == HarnessGitagent || h == HarnessOwn || h == HarnessLive
 }
 
 // Workflow is the workflow a session plays: which one and which saved

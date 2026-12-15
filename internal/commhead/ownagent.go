@@ -1,13 +1,13 @@
 // The session's agent in Comm Head's own loop: each turn a completion
 // from the agent's model, offered the driver's tools, each call answered
 // through the guard, for a computer without gitagent or an agent that
-// asks for it.
+// asks for it. A live agent's turns go over one open connection instead
+// (livetalk.go).
 
 package commhead
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -42,6 +42,22 @@ type ownAgent struct {
 	client       *model.Client
 	model        string // the model's name, as its connector knows it
 	instructions string // the definition's own: its SOUL.md, then its RULES.md
+	// live says the model is a real-time one, talked to over one open
+	// connection (the live harness).
+	live bool
+}
+
+// modelTalk is one conversation with the agent's model, over its
+// completions or over one open connection.
+type modelTalk interface {
+	// turn gives the agent the user message text and answers each tool
+	// call it asks for through the guard, writing what it says as message
+	// events of row and step, until it calls no more tools; then what the
+	// turn used of the model as one usage event. It returns the agent's
+	// last words.
+	turn(ctx context.Context, text string, row int, step string) (string, error)
+	// end closes the conversation.
+	end()
 }
 
 // Take asks the agent to do the one step t puts in words, in a
@@ -54,6 +70,7 @@ func (a *ownAgent) Take(ctx context.Context, t runner.Task) (runner.Taken, error
 	if err != nil {
 		return runner.Taken{}, err
 	}
+	defer talk.end()
 	said, err := talk.turn(ctx, a.task(t), t.Row, t.Step)
 	switch {
 	case ctx.Err() != nil:
@@ -76,6 +93,7 @@ func (a *ownAgent) Chat(ctx context.Context, first string, next func(context.Con
 	if err != nil {
 		return protocol.OutcomeFailed, err.Error()
 	}
+	defer talk.end()
 	return a.chatLoop(ctx, stop, first, next,
 		func(ctx context.Context, text string) error {
 			_, err := talk.turn(ctx, text, 0, "")
@@ -93,7 +111,7 @@ type conversation struct {
 
 // begin starts a conversation whose instructions are the definition's
 // with rules after them, offering the driver's tools.
-func (a *ownAgent) begin(ctx context.Context, rules string) (*conversation, error) {
+func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
 	tools, err := a.tools(ctx)
 	if err != nil {
 		return nil, err
@@ -103,6 +121,13 @@ func (a *ownAgent) begin(ctx context.Context, rules string) (*conversation, erro
 		offered[i] = model.Tool{Name: t.Name, Description: t.Description, Parameters: t.InputSchema}
 	}
 	system := strings.TrimSpace(a.instructions + "\n\n" + rules)
+	if a.live {
+		open, err := a.client.Live(ctx, a.model, system+"\n"+liveRules, offered)
+		if err != nil {
+			return nil, errors.New(a.hide(err.Error()))
+		}
+		return &liveTalk{a: a, open: open}, nil
+	}
 	return &conversation{a: a, messages: []model.Message{{Role: "system", Content: system}}, tools: offered}, nil
 }
 
@@ -131,61 +156,61 @@ func (c *conversation) trim() {
 	}
 }
 
-// turn gives the agent the user message text and answers each tool call
-// it asks for through the guard, writing what it says as message events
-// of row and step, until it calls no more tools; then what the turn used
-// of the model as one usage event. It returns the agent's last words.
+// end closes nothing: each completion is a call of its own.
+func (c *conversation) end() {}
+
+// heard writes what one reply of the model's said as a message event of
+// row and step, and adds what it used to used.
+func (a *ownAgent) heard(reply model.Reply, used *protocol.Usage, row int, step string) error {
+	used.Requests++
+	used.InputTokens += int64(reply.Usage.In)
+	used.OutputTokens += int64(reply.Usage.Out)
+	if reply.Text == "" {
+		return nil
+	}
+	_, err := a.guard.Emit(protocol.Event{Kind: protocol.KindMessage, Row: row, Step: step, Text: a.hide(reply.Text)})
+	return err
+}
+
+// spent writes what a turn used of the model as one usage event of row
+// and step; none for a turn that reached no reply.
+func (a *ownAgent) spent(used *protocol.Usage, row int, step string) {
+	if used.Requests == 0 {
+		return
+	}
+	if _, err := a.guard.Emit(protocol.Event{Kind: protocol.KindUsage, Row: row, Step: step, Usage: used}); err != nil {
+		a.lg.Printf("write the agent's usage: %v", err)
+	}
+}
+
+// turn plays one turn over the model's completions, as modelTalk says.
 func (c *conversation) turn(ctx context.Context, text string, row int, step string) (string, error) {
 	a := c.a
 	c.messages = append(c.messages, model.Message{Role: "user", Content: text})
 	var used protocol.Usage
-	defer func() {
-		if used.Requests > 0 {
-			if _, err := a.guard.Emit(protocol.Event{Kind: protocol.KindUsage, Row: row, Step: step, Usage: &used}); err != nil {
-				a.lg.Printf("write the agent's usage: %v", err)
-			}
-		}
-	}()
+	defer a.spent(&used, row, step)
 	said := ""
 	for range maxRounds {
 		reply, err := a.client.Converse(ctx, a.model, c.messages, c.tools)
 		if err != nil {
 			return "", errors.New(a.hide(err.Error()))
 		}
-		used.Requests++
-		used.InputTokens += int64(reply.Usage.In)
-		used.OutputTokens += int64(reply.Usage.Out)
+		if err := a.heard(reply, &used, row, step); err != nil {
+			return "", err
+		}
 		if reply.Text != "" {
 			said = reply.Text
-			if _, err := a.guard.Emit(protocol.Event{Kind: protocol.KindMessage, Row: row, Step: step, Text: a.hide(reply.Text)}); err != nil {
-				return "", err
-			}
 		}
 		c.messages = append(c.messages, model.Message{Role: "assistant", Content: reply.Text, Calls: reply.Calls})
 		if len(reply.Calls) == 0 {
 			return said, nil
 		}
-		var pictures []model.Image
-		stopped := false
-		for _, call := range reply.Calls {
-			ans := toolAnswer{text: "Not made: a person stopped this task.", failed: true}
-			if !stopped {
-				var err error
-				if ans, stopped, err = a.stopped(call.Name); err != nil {
-					return "", err
-				}
-				if !stopped {
-					ans = a.answer(ctx, call.Name, json.RawMessage(call.Arguments))
-				}
-			}
-			content := ans.text
-			if ans.failed {
-				content = "The call failed: " + content
-			}
-			c.messages = append(c.messages, model.Message{Role: "tool", CallID: call.ID, Content: content})
-			for _, p := range ans.pictures {
-				pictures = append(pictures, model.Image{MediaType: p.mediaType, Data: p.data})
-			}
+		answers, pictures, stopped, err := a.answerCalls(ctx, reply.Calls)
+		if err != nil {
+			return "", err
+		}
+		for i, call := range reply.Calls {
+			c.messages = append(c.messages, model.Message{Role: "tool", CallID: call.ID, Content: answers[i]})
 		}
 		if len(pictures) > 0 {
 			// Chat Completions take a picture only in a user's message, so the

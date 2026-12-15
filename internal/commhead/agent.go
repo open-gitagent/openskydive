@@ -109,18 +109,20 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 	}
 	common := agentSession{guard: g, tools: ag.tools, limit: stepLimit, idle: ag.idle, lg: ag.lg,
 		told: told, stopAsked: stop, waited: waited, answers: s.Answers}
-	if harness == protocol.HarnessOwn || len(ag.command) == 0 {
+	asked := harness == protocol.HarnessOwn || harness == protocol.HarnessLive
+	if asked || len(ag.command) == 0 {
 		client, ok := model.For(connector, serviceBase(ag.addresses[connector]), key)
 		if !ok {
 			return nil, fmt.Sprintf("Comm Head's own loop has no connector %q: only gitagent can run this agent", connector), done
 		}
-		if harness != protocol.HarnessOwn {
+		if !asked {
 			if _, err := g.Emit(protocol.Event{Kind: protocol.KindMessage, Text: "gitagent is not installed beside Comm Head, so the agent runs in Comm Head's own loop."}); err != nil {
 				ag.lg.Printf("session %s: say which harness runs the agent: %v", s.ID, err)
 			}
 		}
 		instructions := s.Agent.Files["SOUL.md"] + "\n\n" + s.Agent.Files["RULES.md"]
-		return &ownAgent{agentSession: common, client: client, model: name, instructions: strings.TrimSpace(instructions)}, "", done
+		return &ownAgent{agentSession: common, client: client, model: name, instructions: strings.TrimSpace(instructions),
+			live: harness == protocol.HarnessLive}, "", done
 	}
 	root, err := os.MkdirTemp("", "commhead-agent-")
 	if err != nil {
@@ -240,6 +242,32 @@ func (c *agentSession) answer(ctx context.Context, tool string, input json.RawMe
 	ans := answerTool(ctx, c.guard, c.hide, c.told, tool, input)
 	c.steps.keep(tool, input, ans.structured, ans.failed)
 	return ans
+}
+
+// answerCalls answers the tool calls of one reply of the model's through
+// the guard, in order, and returns each call's answer as the model reads
+// it, with the pictures the tools gave. A person's stop of the task
+// refuses the call it comes before and each one after it.
+func (c *agentSession) answerCalls(ctx context.Context, calls []model.Call) (answers []string, pictures []model.Image, stopped bool, err error) {
+	for _, call := range calls {
+		ans := toolAnswer{text: "Not made: a person stopped this task.", failed: true}
+		if !stopped {
+			if ans, stopped, err = c.stopped(call.Name); err != nil {
+				return nil, nil, true, err
+			}
+			if !stopped {
+				ans = c.answer(ctx, call.Name, json.RawMessage(call.Arguments))
+			}
+		}
+		if ans.failed {
+			ans.text = "The call failed: " + ans.text
+		}
+		answers = append(answers, ans.text)
+		for _, p := range ans.pictures {
+			pictures = append(pictures, model.Image{MediaType: p.mediaType, Data: p.data})
+		}
+	}
+	return answers, pictures, stopped, nil
 }
 
 // chatLoop plays a chat: the person's first task, or with first "" their

@@ -35,8 +35,8 @@ type agent struct {
 
 // TestAnAgentSaysWhichHarnessRunsIt checks that an agent saved with no
 // harness runs in gitagent, one may ask for Comm Head's own loop and keeps it
-// in its next version unless changed, and one naming a harness there is
-// not is refused.
+// in its next version unless changed, one may ask for the live harness,
+// and one naming a harness there is not is refused.
 func TestAnAgentSaysWhichHarnessRunsIt(t *testing.T) {
 	srv := startConsole(t, "")
 	files := operatorFiles(t)
@@ -48,6 +48,10 @@ func TestAnAgentSaysWhichHarnessRunsIt(t *testing.T) {
 	own := decode[agent](t, got)
 	if _, got := do(t, srv, http.MethodGet, "/api/agents/"+own.ID, ""); decode[agent](t, got).Harness != "own" {
 		t.Errorf("read back: %s", got)
+	}
+	_, got = do(t, srv, http.MethodPost, "/api/agents", body(t, map[string]any{"model": "openai:gpt-realtime-2.1", "harness": "live", "files": files}))
+	if a := decode[agent](t, got); a.Harness != "live" {
+		t.Errorf("saved with the live harness: %s", got)
 	}
 	if status, got := do(t, srv, http.MethodPost, "/api/agents", body(t, map[string]any{"model": "openai:gpt-5.5", "harness": "codex", "files": files})); status != http.StatusBadRequest || !strings.Contains(got, "harness") {
 		t.Errorf("an unknown harness: %d %s", status, got)

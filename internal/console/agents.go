@@ -99,8 +99,8 @@ func keepAgent(w http.ResponseWriter, r *http.Request, st keeper, id string, n i
 		return &badRequest{fmt.Errorf("model %q: %s", runsOn, protocol.ModelForm)}
 	}
 	harness := cmp.Or(body.Harness, protocol.HarnessGitagent)
-	if harness != protocol.HarnessGitagent && harness != protocol.HarnessOwn {
-		return &badRequest{fmt.Errorf("harness %q: give %q or %q", body.Harness, protocol.HarnessGitagent, protocol.HarnessOwn)}
+	if harness != protocol.HarnessGitagent && harness != protocol.HarnessOwn && harness != protocol.HarnessLive {
+		return &badRequest{fmt.Errorf("harness %q: give %q, %q or %q", body.Harness, protocol.HarnessGitagent, protocol.HarnessOwn, protocol.HarnessLive)}
 	}
 	d, err := agents.Check(body.Files)
 	if err != nil {

@@ -148,6 +148,10 @@ export function modelChoices(offered: Offered[]): ModelChoice[] {
 // Console's services offer it.
 export const usualModel = "openai:gpt-5.5";
 
+// usualLiveModel is the model chosen with the live harness, which needs a
+// real-time one.
+export const usualLiveModel = "openai:gpt-realtime-2.1";
+
 // Models are the models for a person to choose one of: the choices, the
 // one chosen, "" for none, the way to choose another, and why they could
 // not be listed, as on a Console with no key for a model service.
@@ -433,10 +437,13 @@ export function agentWords(health: Health | undefined): string {
   return health.gitagent ? "The agent can step in, in gitagent or Comm Head's own loop." : "The agent can step in, in Comm Head's own loop: gitagent is not installed.";
 }
 
-// harnessOn is the harness agent runs in on computer: Comm Head's own
-// loop when the agent asks for it or the computer has no gitagent, else
-// gitagent, as Comm Head chooses.
+// harnessOn is the harness agent runs in on computer: live when the agent
+// asks for it, Comm Head's own loop when the agent asks for that or the
+// computer has no gitagent, else gitagent, as Comm Head chooses.
 export function harnessOn(agent: Agent, computer: Computer | undefined): string {
+  if (agent.harness === "live") {
+    return "live";
+  }
   return agent.harness === "own" || !computer?.last_health_check?.health?.gitagent ? "Comm Head's own loop" : "gitagent";
 }
 

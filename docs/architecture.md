@@ -30,7 +30,9 @@
   service's completions with the model the agent's definition names, as
   `connector:name` (`openai:gpt-5.5`). Where it is not installed, or an
   agent definition asks for it, Comm Head runs the agent's loop itself
-  over the same completions: its own loop (ADR 0015).
+  over the same completions: its own loop (ADR 0015). A definition may
+  also ask for the live harness: that loop over one open connection to a
+  real-time model (ADR 0019).
 - **desktop-driver**: reads and acts on the computer's apps (MCP over
   stdio). In a browser it reads and acts through the page itself when the
   browser's extension is there, which the browser links to it by starting
@@ -160,6 +162,7 @@ internal/commhead/
   did.go            what the agent did for a step or a chat's task, kept as a recording's actions
   gitagent.go       gitagent for a step or a whole chat, spoken to with its own protocol
   ownagent.go       Comm Head's own loop: the agent's turns over its model's completions with the driver's tools
+  livetalk.go       the live harness: the same turns over one open connection to a real-time model
 ```
 
 ## The agent
@@ -217,7 +220,8 @@ agents/operator/
   agent in its own loop (ADR 0015): where gitagent is not installed, or
   the definition asks for it, Comm Head runs the agent's loop itself, each
   turn a Chat Completions call offering the driver's tools, with the same
-  key.
+  key. An agent in the live harness (ADR 0019) talks to a real-time model
+  over one open connection instead, kept for the whole chat.
 - **Console → the model service**, through `internal/model`: drafting a
   workflow from a task in words, the review agent's reading of a
   recording's draft and an agent's improving of one (a completion each,
@@ -371,6 +375,7 @@ in memory.
 | [0013](adr/0013-a-trigger-is-a-signed-push-and-a-signed-callback.md) | A trigger is another system's signed push of records, and a signed callback of each one's end | accepted |
 | [0014](adr/0014-the-browser-extension-talks-only-to-the-driver.md) | The browser extension talks only to the driver, through native messaging | accepted |
 | [0015](adr/0015-an-agent-runs-in-gitagent-or-in-comm-heads-own-loop.md) | An agent runs in gitagent, or in Comm Head's own loop | accepted |
+| [0019](adr/0019-a-live-agent-keeps-one-connection-open-to-its-model.md) | A live agent keeps one connection open to its model | accepted |
 | [0016](adr/0016-runs-suggest-fixes-a-person-accepts-them.md) | Runs suggest fixes to a workflow, and a person accepts them | accepted |
 | [0018](adr/0018-excel-is-recorded-and-played-through-its-automation.md) | Excel is recorded and played through its own automation, a sheet's rows named by a key column's value | proposed |
 

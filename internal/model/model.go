@@ -44,6 +44,8 @@ type Client struct {
 	address, key string
 	// chat is the path of the service's Chat Completions, after address.
 	chat string
+	// live is the path of its real-time service; "" when it has none.
+	live string
 	// list reads what the service offers, each service in its own way.
 	list func(ctx context.Context, c *Client) ([]Listed, error)
 	http *http.Client

@@ -195,8 +195,9 @@ export interface Agent {
   description: string;
   // model is what runs it, as "connector:name": "openai:gpt-5.5".
   model: string;
-  // harness is what runs it on a computer: "gitagent", or "own" for the
-  // loop Comm Head runs itself.
+  // harness is what runs it on a computer: "gitagent", "own" for the
+  // loop Comm Head runs itself, or "live" for that loop on one open
+  // connection to a real-time model.
   harness: string;
   saved_at: string;
   // files are the definition's files, by name, when one agent is asked

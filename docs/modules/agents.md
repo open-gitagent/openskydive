@@ -63,9 +63,9 @@ definition breaks a rule: …`) and plays on.
 - **The version in `agent.yaml` is a label**; the version a session records
   is the Console's own number for each saved definition, as for workflows.
 - **The harness is the Console's, not the folder's**: a saved version says
-  `gitagent` (the default) or `own`, and a session sends it with the
-  files; `agent.yaml` has no field for it, so the same folder runs in
-  either.
+  `gitagent` (the default), `own` or `live`, and a session sends it with
+  the files; `agent.yaml` has no field for it, so the same folder runs in
+  any of them.
 - **Memory proposals wait for a review screen**: gitagent's memory stays
   off, and a definition holds no `memory/`, since nobody could review a
   proposal yet (ADR 0009). The checks the old code made on a

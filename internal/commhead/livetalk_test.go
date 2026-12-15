@@ -1,0 +1,222 @@
+// Tests for the live harness: a chat and a step over one open connection
+// to a pretend real-time service that plays a script of replies.
+
+package commhead
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/open-gitagent/openskydive/internal/guard"
+	"github.com/open-gitagent/openskydive/internal/model"
+	"github.com/open-gitagent/openskydive/internal/protocol"
+	"github.com/open-gitagent/openskydive/internal/runner"
+)
+
+// pretendLive is a pretend real-time service: it answers each request for
+// a response with the next reply of its script, and keeps each event it
+// is sent and how many conversations were opened.
+type pretendLive struct {
+	mu     sync.Mutex
+	script []modelReply
+	opened int
+	got    []map[string]any
+}
+
+// ServeHTTP holds one conversation, for the key model-k3y.
+func (p *pretendLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/v1/realtime" || r.Header.Get("Authorization") != "Bearer model-k3y" {
+		http.Error(w, `{"error":{"message":"bad call"}}`, http.StatusUnauthorized)
+		return
+	}
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(1 << 20)
+	p.mu.Lock()
+	p.opened++
+	p.mu.Unlock()
+	for {
+		_, b, err := conn.Read(r.Context())
+		if err != nil {
+			return
+		}
+		var e map[string]any
+		json.Unmarshal(b, &e)
+		p.mu.Lock()
+		p.got = append(p.got, e)
+		next := modelReply{Say: "RESULT {\"status\": \"done\"}"}
+		if e["type"] == "response.create" && len(p.script) > 0 {
+			next, p.script = p.script[0], p.script[1:]
+		}
+		p.mu.Unlock()
+		var answer any
+		switch e["type"] {
+		case "session.update":
+			answer = map[string]any{"type": "session.updated"}
+		case "response.create":
+			item := map[string]any{"type": "message", "content": []any{map[string]string{"type": "output_text", "text": next.Say}}}
+			if next.Call != "" {
+				item = map[string]any{"type": "function_call", "name": next.Call, "call_id": "call-" + next.Call, "arguments": next.Args}
+			}
+			answer = map[string]any{"type": "response.done", "response": map[string]any{"status": "completed", "output": []any{item},
+				"usage": map[string]int{"input_tokens": 300, "output_tokens": 20}}}
+		default:
+			continue
+		}
+		out, _ := json.Marshal(answer)
+		conn.Write(r.Context(), websocket.MessageText, out)
+	}
+}
+
+// sent returns, as JSON, the events the service was sent of the type kind.
+func (p *pretendLive) sent(kind string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var of []map[string]any
+	for _, e := range p.got {
+		if e["type"] == kind {
+			of = append(of, e)
+		}
+	}
+	b, _ := json.Marshal(of)
+	return string(b)
+}
+
+// liveRig is a live agent on a pretend driver and a pretend real-time
+// service, with the events it wrote.
+type liveRig struct {
+	service *pretendLive
+	driver  *signInDriver
+	agent   *ownAgent
+	events  []protocol.Event
+}
+
+// newLiveRig makes one whose service replies with script.
+func newLiveRig(t *testing.T, script []modelReply) *liveRig {
+	t.Helper()
+	r := &liveRig{service: &pretendLive{script: script}, driver: &signInDriver{}}
+	srv := httptest.NewServer(r.service)
+	t.Cleanup(srv.Close)
+	g, err := guard.New(r.driver, guard.Rules{Sealed: map[string]string{"erp-pin": "4412-9"}, Hidden: map[string]string{"openai-api-key": "model-k3y"}},
+		func(context.Context, string, string) (protocol.Approval, error) {
+			return protocol.Approval{Decision: protocol.DecisionRefuse}, nil
+		},
+		func(e protocol.Event) (protocol.Event, error) {
+			r.events = append(r.events, e)
+			return e, nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.agent = &ownAgent{client: model.OpenAI(srv.URL, "model-k3y"), model: "gpt-realtime-2.1", live: true,
+		instructions: "You are the bank's operator.",
+		tools: func(context.Context) ([]Tool, error) {
+			return []Tool{{Name: "fill_field", Description: "Types into a field.", InputSchema: json.RawMessage(`{"type":"object"}`)}, {Name: "read_screen"}}, nil
+		},
+		guard: g, limit: 10 * time.Second, idle: 100 * time.Millisecond, lg: discard, told: func() []string { return nil }}
+	return r
+}
+
+// TestALiveChatKeepsOneConversationOpen checks a chat in the live
+// harness: the service is told the definition's instructions, the chat's
+// rules, to act at once, and the driver's tools once, both of the person's tasks go over
+// that one connection, a tool call reaches the driver through the guard
+// and its answer and picture go back, and each turn writes what the agent
+// said and what it used.
+func TestALiveChatKeepsOneConversationOpen(t *testing.T) {
+	r := newLiveRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"Northwind"}`},
+		{Call: "read_screen", Args: `{}`},
+		{Say: "I typed the supplier."},
+		{Say: "I searched for Payroll."},
+	})
+	told := [][]string{{"Search for Payroll."}}
+	outcome, why := r.agent.Chat(context.Background(), "Type the supplier.", func(context.Context) ([]string, error) {
+		if len(told) == 0 {
+			return nil, context.DeadlineExceeded
+		}
+		next := told[0]
+		told = told[1:]
+		return next, nil
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if r.service.opened != 1 || !slices.Equal(r.driver.filled, []string{"Northwind"}) {
+		t.Errorf("%d conversations opened, the driver typed %q", r.service.opened, r.driver.filled)
+	}
+	update := r.service.sent("session.update")
+	for _, want := range []string{"You are the bank's operator.", "Do the task the person gives you", "Act at once", `"name":"fill_field"`} {
+		if !strings.Contains(update, want) {
+			t.Errorf("the service was not told %q:\n%s", want, update)
+		}
+	}
+	items := r.service.sent("conversation.item.create")
+	for _, want := range []string{"Type the supplier.", `"call_id":"call-fill_field","output":"done"`, "data:image/png;base64,iVBORw0KGgoPICTURE", "Search for Payroll."} {
+		if !strings.Contains(items, want) {
+			t.Errorf("the conversation did not hold %q:\n%s", want, items)
+		}
+	}
+	var said []string
+	var used int64
+	for _, e := range r.events {
+		switch e.Kind {
+		case protocol.KindMessage:
+			said = append(said, e.Text)
+		case protocol.KindUsage:
+			used += e.Usage.Requests
+		}
+	}
+	if !slices.Equal(said, []string{"I typed the supplier.", "I searched for Payroll."}) || used != 4 {
+		t.Errorf("said %q over %d requests", said, used)
+	}
+}
+
+// TestAStepIsTakenInTheLiveHarness checks a step handed to a live agent:
+// it is given the step's rules, a sealed value is swapped in on the way
+// to the driver and never reaches the service, and its RESULT line says
+// the step is done.
+func TestAStepIsTakenInTheLiveHarness(t *testing.T) {
+	r := newLiveRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"⟪erp-pin⟫"}`},
+		{Say: "I typed the PIN, 4412-9.\nRESULT {\"status\": \"done\"}"},
+	})
+	taken, err := r.agent.Take(context.Background(), runner.Task{Row: 2, Step: "pin", Text: "Step pin of a workflow: Type the PIN."})
+	if err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	if !slices.Equal(r.driver.filled, []string{"4412-9"}) {
+		t.Errorf("the driver typed %q, want the sealed value", r.driver.filled)
+	}
+	if update := r.service.sent("session.update"); !strings.Contains(update, "Never do a step listed as still to come") {
+		t.Errorf("the service was not told the step's rules:\n%s", update)
+	}
+	for _, e := range r.events {
+		if strings.Contains(e.Text, "4412-9") {
+			t.Errorf("an event holds the sealed value: %+v", e)
+		}
+	}
+}
+
+// TestALiveChatThatCannotOpenSaysWhy checks a live agent whose service
+// is not reached: the chat fails and says so.
+func TestALiveChatThatCannotOpenSaysWhy(t *testing.T) {
+	r := newLiveRig(t, nil)
+	r.agent.client = model.OpenAI("http://127.0.0.1:1", "model-k3y")
+	outcome, why := r.agent.Chat(context.Background(), "Open the bank app.", nil)
+	if want := "talk to OpenAI's model gpt-realtime-2.1: reach OpenAI: "; outcome != protocol.OutcomeFailed || !strings.HasPrefix(why, want) {
+		t.Errorf("the chat ended %s: %s", outcome, why)
+	}
+}

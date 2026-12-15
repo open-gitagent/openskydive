@@ -628,7 +628,7 @@ function RunFixes({ session }: { session: Session }) {
 }
 
 // harnessNames are the harnesses an agent runs in, in words.
-const harnessNames: Record<string, string> = { gitagent: "gitagent", own: "Comm Head's own loop" };
+const harnessNames: Record<string, string> = { gitagent: "gitagent", own: "Comm Head's own loop", live: "live" };
 
 // The side panel's tabs, and what each is called.
 type Tab = "rows" | "screen" | "activity" | "audit" | "stats";
