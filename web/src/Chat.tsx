@@ -29,6 +29,9 @@ import {
 // agentKey is where this browser keeps the agent last chatted with.
 const agentKey = "osd-chat-agent";
 
+// speakKey is where this browser keeps whether speech is sent at once.
+const speakKey = "osd-speak-at-once";
+
 // permissionChoices are the permission modes a chat starts in, in words,
 // asking first the default.
 const permissionChoices: [Permissions, string, string][] = [
@@ -479,7 +482,10 @@ function SaveChat({ session }: { session: Session }) {
 // Composer is a chat's message box: Enter sends, Shift+Enter starts a new
 // line, and Esc stops a working agent. It grows with its words, up to six
 // lines, and takes none while the agent is still being set up. The
-// microphone beside it adds what a person says to the words in the box.
+// microphone beside it sends what a person says as soon as it is heard,
+// so a task can be given without the keyboard; with that switched off, or
+// with words already in the box, what is said is added to the box, for
+// the person to read first.
 function Composer({
   working,
   disabled,
@@ -493,6 +499,16 @@ function Composer({
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [atOnce, setAtOnce] = useState(() => kept(speakKey) !== "off");
+
+  // heard takes the words a person said: sent at once, or added to the
+  // box. Words that could not be sent are left in the box.
+  async function heard(words: string) {
+    if (atOnce && text.trim() === "" && (await onSend(words))) {
+      return;
+    }
+    setText((had) => (had.trim() ? had.trimEnd() + " " + words : words));
+  }
 
   // send sends the words, and empties the box once they are sent.
   async function send() {
@@ -534,7 +550,18 @@ function Composer({
         maxLength={2000}
         disabled={disabled}
       />
-      <Speak disabled={disabled} onWords={(words) => setText((had) => (had.trim() ? had.trimEnd() + " " + words : words))} />
+      <Speak disabled={disabled} onWords={heard} />
+      <label className="faint small speak-at-once" title="Send what I say as soon as it is heard, without reading it first">
+        <input
+          type="checkbox"
+          checked={atOnce}
+          onChange={(e) => {
+            setAtOnce(e.target.checked);
+            keep(speakKey, e.target.checked ? "on" : "off");
+          }}
+        />
+        send speech at once
+      </label>
       <button type="submit" className="small" disabled={sending || disabled || text.trim() === ""} aria-label="Send to the agent">
         <Icon name="send" />
       </button>

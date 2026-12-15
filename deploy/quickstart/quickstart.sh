@@ -1,0 +1,65 @@
+#!/bin/sh
+# Starts OpenSkydive on this computer alone, for trying it out: Comm Head
+# and the Console on loopback, this computer added to the Console, and an
+# agent in the live harness ready to chat with.
+#
+# The model's key comes from OPENAI_API_KEY and is kept nowhere: Comm Head
+# reads it from its own environment (the development vault), the Console
+# from its own. The Console keeps its records in memory, so they are gone
+# when this stops. Ctrl+C stops both programs.
+set -eu
+
+[ -n "${OPENAI_API_KEY:-}" ] || { echo "set OPENAI_API_KEY first: the agent's model and speech are asked with it" >&2; exit 1; }
+root=$(cd "$(dirname "$0")/../.." && pwd)
+home="${OPENSKYDIVE_HOME:-$HOME/.openskydive}"
+console="${CONSOLE_ADDR:-127.0.0.1:8000}"
+commhead="${COMMHEAD_ADDR:-127.0.0.1:8080}"
+
+umask 077
+mkdir -p "$home"
+[ -f "$home/token" ] || openssl rand -hex 24 >"$home/token"
+token=$(cat "$home/token")
+
+pids=""
+trap 'kill $pids 2>/dev/null' EXIT
+trap 'exit 0' INT TERM
+
+COMMHEAD_ADDR="$commhead" COMMHEAD_TOKEN="$token" COMMHEAD_SESSIONS="$home/sessions" \
+	COMMHEAD_VAULT=env COMMHEAD_SECRET_OPENAI_API_KEY="$OPENAI_API_KEY" \
+	"$root/bin/commhead" serve >"$home/commhead.log" 2>&1 &
+pids="$pids $!"
+CONSOLE_ADDR="$console" CONSOLE_OPENAI_KEY="$OPENAI_API_KEY" CONSOLE_WEB="$root/web/dist" \
+	"$root/bin/console" serve >"$home/console.log" 2>&1 &
+pids="$pids $!"
+
+# Comm Head says its certificate's fingerprint as it starts; the Console
+# pins it.
+fingerprint=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+	fingerprint=$(sed -n 's/.*certificate.s fingerprint \([0-9a-f]*\).*/\1/p' "$home/commhead.log" | head -1)
+	[ -n "$fingerprint" ] && curl -fsS -o /dev/null "http://$console/" 2>/dev/null && break
+	sleep 0.5
+done
+[ -n "$fingerprint" ] || { echo "Comm Head did not start: see $home/commhead.log" >&2; exit 1; }
+
+post() {
+	curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' --data-binary @- "http://$console$1"
+}
+printf '{"name":"this computer","address":"https://%s","access_token":"%s","cert_sha256":"%s"}' "$commhead" "$token" "$fingerprint" |
+	post /api/computers || { echo "the Console did not take this computer: see $home/console.log" >&2; exit 1; }
+
+if command -v python3 >/dev/null; then
+	python3 - "$root/agents/operator" <<'PY' | post /api/agents
+import json, pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+files = {name: (folder / name).read_text() for name in ("agent.yaml", "SOUL.md", "RULES.md")}
+print(json.dumps({"model": "openai:gpt-realtime-2.1", "harness": "live", "files": files}))
+PY
+else
+	echo "no python3 here, so no agent was added: add one on the Agents screen, with the harness Live"
+fi
+
+echo "OpenSkydive is running: open http://$console and start a chat."
+echo "Where the system asks, let this terminal control the computer and record the screen."
+echo "Logs are in $home. Ctrl+C stops it."
+wait

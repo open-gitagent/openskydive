@@ -11,10 +11,9 @@ import { errorText } from "./ui";
 const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
 // Speak is the microphone button: one click starts listening, the next
-// stops, and the words said are given to onWords, for the message box to
-// show. Nothing is sent to the agent here: speech is misheard now and
-// then, so the person reads the words and sends them. It shows nothing in
-// a browser that cannot record.
+// stops, and the words said are given to onWords, which sends them or
+// shows them in the message box. It shows nothing in a browser that
+// cannot record.
 export function Speak({ disabled, onWords }: { disabled: boolean; onWords: (words: string) => void }) {
   const [state, setState] = useState<"idle" | "listening" | "reading">("idle");
   const [problem, setProblem] = useState("");

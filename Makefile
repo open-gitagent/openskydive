@@ -11,7 +11,7 @@ STATICCHECK := $(or $(shell command -v staticcheck),$(shell go env GOPATH)/bin/s
 # that uses cgo cannot be checked this way; CI checks it on a Mac.
 CROSS := windows/amd64 windows/arm64 linux/amd64
 
-.PHONY: build fmt lint test web check db desktop-linux gitagent release package-test-linux console-image-test
+.PHONY: build fmt lint test web check quickstart db desktop-linux gitagent release package-test-linux console-image-test
 
 build: ## compile every package; the programs in cmd/ into bin/, stamped
 	go build ./...
@@ -37,6 +37,9 @@ web: ## the Console's page: its packages as locked, the type check, and the buil
 	cd web && npm ci --no-audit --no-fund && npm run build
 
 check: build lint test web ## what CI runs
+
+quickstart: build web ## OpenSkydive on this computer alone, for trying it: needs OPENAI_API_KEY
+	sh deploy/quickstart/quickstart.sh
 
 # The store's tests run on Postgres too when CONSOLE_TEST_POSTGRES names a
 # database. db starts a throwaway one on this machine, with no password,

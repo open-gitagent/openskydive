@@ -106,6 +106,8 @@ dependencies, standard library first, no feature left half built.
   removed in Docker. `make console-image-test`: the Console's image with
   Postgres from compose, checked and removed. None is part of check; CI runs
   desktop-linux, package-test-linux and console-image-test.
+- `make quickstart`: Comm Head and the Console on this computer alone,
+  the computer added and a live agent ready; needs `OPENAI_API_KEY`.
 - `bin/desktop-driver mcp`: the driver's tools over MCP on stdin and stdout;
   settings `DRIVER_VERIFY` (warn, required, off) and `DRIVER_SCREENSHOTS` (on,
   off). `bin/desktop-driver version` prints its version.
