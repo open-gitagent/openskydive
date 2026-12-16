@@ -124,6 +124,8 @@ computer.
   an app that crashed is stopped first. It asks macOS for Accessibility
   and Screen Recording itself as it starts, so they are listed under the
   app's name, and first clears what macOS holds for an earlier build.
+  Showing the island, the app gives up the front, so the agent can bring
+  another program's window forward.
   **The island**: the yellow button, the Window menu, or the page, when
   the agent starts to work, moves the page into a small rounded panel at
   the top of the screen, above every other program's windows, so the

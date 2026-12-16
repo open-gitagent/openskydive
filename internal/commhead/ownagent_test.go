@@ -519,7 +519,60 @@ func TestAChatThatWatchesGivesTheOwnLoopTheScreenBeforeEachStep(t *testing.T) {
 		t.Errorf("the first call was not given the screen:\n%s", first)
 	}
 	last, _ := json.Marshal(r.lz.asked[2]["messages"])
-	if n := strings.Count(string(last), "data:image/jpeg"); n != 1 || !strings.Contains(string(last), "base64,frame3") {
+	if n := strings.Count(string(last), "data:image/jpeg"); n != 1 || !strings.Contains(string(last), "base64,frame3") || strings.Count(string(last), screenNow) != 1 {
 		t.Errorf("the last call sent %d pictures, want the screen as it is now alone:\n%s", n, last)
+	}
+}
+
+// TestACallMadeAgainAndAgainIsNotMadeAThirdTime checks that Comm Head's
+// own loop does not make the same call a third time running, and tells
+// the model so: a model that repeats a call learns nothing new from it,
+// and a chat once went round one twenty times.
+func TestACallMadeAgainAndAgainIsNotMadeAThirdTime(t *testing.T) {
+	same := modelReply{Call: "fill_field", Args: `{"element_token":"s1:1","value":"a"}`}
+	r := newModelRig(t, []modelReply{same, same, same, {Say: "RESULT {\"status\": \"done\"}"}})
+	if taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	if len(r.driver.filled) != 2 {
+		t.Errorf("the driver was called %d times, want 2: %q", len(r.driver.filled), r.driver.filled)
+	}
+	if last, _ := json.Marshal(r.lz.asked[3]["messages"]); !strings.Contains(string(last), repeatedCall) {
+		t.Errorf("the model was not told it repeats itself:\n%s", last)
+	}
+}
+
+// TestWordsSaidWhileTheModelThinksReachItAtOnce checks that what a person
+// says while the model works on its next step ends that completion and
+// goes to the model in the next, so the agent answers a change of mind
+// without first finishing a step nobody wants.
+func TestWordsSaidWhileTheModelThinksReachItAtOnce(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"a"}`, Delay: 3 * time.Second},
+		{Say: "RESULT {\"status\": \"done\"}"},
+	})
+	var mu sync.Mutex
+	said := []string{"Open Notes instead."}
+	began := time.Now()
+	r.agent.unread = func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(said) > 0 && time.Since(began) > 200*time.Millisecond
+	}
+	r.agent.told = func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		t := said
+		said = nil
+		return t
+	}
+	if taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	if took := time.Since(began); took > 2*time.Second {
+		t.Errorf("the turn took %s: the completion under way was not ended", took)
+	}
+	if next, _ := json.Marshal(r.lz.asked[1]["messages"]); !strings.Contains(string(next), "Open Notes instead.") || len(r.driver.filled) != 0 {
+		t.Errorf("the words did not reach the model, or the old step was made (%q):\n%s", r.driver.filled, next)
 	}
 }

@@ -10,7 +10,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/open-gitagent/openskydive/internal/model"
 	"github.com/open-gitagent/openskydive/internal/protocol"
@@ -34,6 +37,16 @@ const leftOut = "(an earlier answer, left out to keep the conversation short: re
 // screenNow goes with the picture of the screen a chat that watches gives
 // the model before a completion.
 const screenNow = "The screen as it is now. x and y read off it are points on the screen."
+
+// repeatedCall answers a call the model makes a third time running.
+const repeatedCall = "Not made: you made this same call twice just now, and it changes nothing. Act another way, or say what stops you."
+
+// spokenEvery is how often a completion under way checks whether the
+// person said something new.
+const spokenEvery = 100 * time.Millisecond
+
+// errSpoken ends a completion the person spoke over.
+var errSpoken = errors.New("the person said something new")
 
 // pictureLeftOut stands in for pictures the conversation no longer sends.
 const pictureLeftOut = "(an earlier picture, left out: only the newest is sent)"
@@ -195,8 +208,11 @@ func (a *ownAgent) spent(used *protocol.Usage, row int, step string) {
 // show adds the screen as it is now to the conversation, in a chat that
 // lets its agent watch, when it has changed since the picture last given:
 // the agent sees where things are with every completion, and takes no
-// picture itself. trim then leaves the newest picture alone. A picture
-// that cannot be taken stops no answer: the agent still has its tools.
+// picture itself. The picture before it is taken out whole, message and
+// all: a row of messages standing in for old pictures reads to the model
+// as a row of new turns. With the picture go the open windows, so the
+// agent need not ask for them. A picture that cannot be taken stops no
+// answer: the agent still has its tools.
 func (c *conversation) show(ctx context.Context) {
 	if c.a.look == nil {
 		return
@@ -210,8 +226,59 @@ func (c *conversation) show(ctx context.Context) {
 		return
 	}
 	c.shown = picture.Data
-	c.messages = append(c.messages, model.Message{Role: "user", Content: screenNow, Images: []model.Image{picture}})
+	c.messages = slices.DeleteFunc(c.messages, func(m model.Message) bool { return m.Role == "user" && strings.HasPrefix(m.Content, screenNow) })
+	text := screenNow
+	if c.a.windows != nil {
+		if open := c.a.windows(ctx); open != "" {
+			text += "\nThe open windows, the one in front marked focused:\n" + c.a.hide(open)
+		}
+	}
+	c.messages = append(c.messages, model.Message{Role: "user", Content: text, Images: []model.Image{picture}})
 	c.trim()
+}
+
+// ask asks the model for its next reply. What the person says meanwhile
+// ends the asking with errSpoken, so their words go to the model at once
+// and not after a step they no longer want.
+func (c *conversation) ask(ctx context.Context) (model.Reply, error) {
+	a := c.a
+	if a.unread == nil {
+		return a.client.Converse(ctx, a.model, c.messages, c.tools)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var spoken atomic.Bool
+	go func() {
+		tick := time.NewTicker(spokenEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if a.unread() {
+					spoken.Store(true)
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+	reply, err := a.client.Converse(ctx, a.model, c.messages, c.tools)
+	if err != nil && spoken.Load() {
+		return model.Reply{}, errSpoken
+	}
+	return reply, err
+}
+
+// asked names the calls of one reply by their tools and arguments, and
+// not their ids, which differ each time the model asks.
+func asked(calls []model.Call) string {
+	var b strings.Builder
+	for _, c := range calls {
+		b.WriteString(c.Name + "\x00" + c.Arguments + "\x00")
+	}
+	return b.String()
 }
 
 // turn plays one turn over the model's completions, as modelTalk says.
@@ -220,10 +287,14 @@ func (c *conversation) turn(ctx context.Context, text string, row int, step stri
 	c.messages = append(c.messages, model.Message{Role: "user", Content: text})
 	var used protocol.Usage
 	defer a.spent(&used, row, step)
-	said := ""
+	said, last, repeats := "", "", 0
 	for range maxRounds {
 		c.show(ctx)
-		reply, err := a.client.Converse(ctx, a.model, c.messages, c.tools)
+		reply, err := c.ask(ctx)
+		if errors.Is(err, errSpoken) {
+			c.messages = append(c.messages, model.Message{Role: "user", Content: "The person says now: " + a.hide(strings.Join(a.told(), "\n"))})
+			continue
+		}
 		if err != nil {
 			return "", errors.New(a.hide(err.Error()))
 		}
@@ -237,8 +308,17 @@ func (c *conversation) turn(ctx context.Context, text string, row int, step stri
 		if len(reply.Calls) == 0 {
 			return said, nil
 		}
-		answers, pictures, stopped, err := a.answerCalls(ctx, reply.Calls)
-		if err != nil {
+		if made := asked(reply.Calls); made == last {
+			repeats++
+		} else {
+			last, repeats = made, 0
+		}
+		var answers []string
+		var pictures []model.Image
+		stopped := false
+		if repeats >= 2 {
+			answers = slices.Repeat([]string{repeatedCall}, len(reply.Calls))
+		} else if answers, pictures, stopped, err = a.answerCalls(ctx, reply.Calls); err != nil {
 			return "", err
 		}
 		for i, call := range reply.Calls {

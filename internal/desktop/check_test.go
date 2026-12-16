@@ -463,3 +463,39 @@ func TestEnterInASearchBoxIsNoSubmit(t *testing.T) {
 		}
 	}
 }
+
+// TestAClickAtAPointIsJudgedByWhatIsThere checks that a click at a bare
+// point is judged by the element the screen has there, as a click on that
+// element is: a point on Save may submit, a point on a checkbox does not,
+// so an agent that works from a picture of the screen can click.
+func TestAClickAtAPointIsJudgedByWhatIsThere(t *testing.T) {
+	c := serveFakeWith(t, newFake(), Options{Verify: VerifyRequired})
+	if r := c.tool("click_element", map[string]any{"x": 130, "y": 65}); !r.IsError || !strings.Contains(r.text(), `button "Save"`) {
+		t.Errorf("a strict click at a point on Save answered %q", r.text())
+	}
+	if r := c.tool("click_element", map[string]any{"x": 125, "y": 145}); r.IsError || r.Structured["outward"] == true {
+		t.Errorf("a click at a point on a checkbox answered %q %v", r.text(), r.Structured)
+	}
+}
+
+// TestEnterInAWindowIsJudgedByTheFieldTheKeyboardIsIn checks that Enter
+// aimed at a window alone is judged by the field with the keyboard focus
+// there, as an agent that works from a picture names no element: Enter
+// in a search box looks something up, Enter in another field may submit.
+func TestEnterInAWindowIsJudgedByTheFieldTheKeyboardIsIn(t *testing.T) {
+	f := newFake()
+	f.tree.Children = append(f.tree.Children,
+		&Element{Role: "textbox", Name: "Search", States: []string{"editable", "focused"}, Settable: true, Ref: "search"})
+	f.bounds["search"] = Rect{X: 120, Y: 200, W: 200, H: 20}
+	f.focused = "search"
+	c := serveFake(t, f)
+	if r := c.tool("send_key", map[string]any{"window_id": 11, "key": "enter"}); r.IsError || r.Structured["outward"] == true {
+		t.Errorf("Enter in a window whose search box has the keyboard answered %q %v", r.text(), r.Structured)
+	}
+	f.mu.Lock()
+	f.focused = "title"
+	f.mu.Unlock()
+	if r := c.tool("send_key", map[string]any{"window_id": 11, "key": "enter"}); r.Structured["outward"] != true {
+		t.Errorf("Enter in a window whose Title field has the keyboard was not judged outward: %q", r.text())
+	}
+}

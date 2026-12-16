@@ -100,6 +100,9 @@ func (d *Driver) typeKeys(ctx context.Context, args json.RawMessage) (*result, e
 		return nil, err
 	}
 	what := intoSubmit("typing into", where, el)
+	if el == nil && strings.ContainsAny(a.Text, "\r\n") {
+		el = d.inFocus(ctx, w)
+	}
 	if strings.ContainsAny(a.Text, "\r\n") && keySubmits("enter", nil, el, d.enterTypes(ctx, el, w)) {
 		what = "typing a line break, which is an Enter, into " + where
 	}
@@ -244,6 +247,22 @@ func (d *Driver) sendShortcut(ctx context.Context, args json.RawMessage) (*resul
 	return d.press(ctx, a.keyTarget, a.checkArgs, key, mods)
 }
 
+// inFocus is the element with the keyboard focus in window w, by which a
+// key aimed at the window alone is judged, as an agent that works from a
+// picture of the screen names no element; nil when the system does not
+// say, or the focus is in another window.
+func (d *Driver) inFocus(ctx context.Context, w *Window) *Element {
+	c, ok := d.backend.(Capturer)
+	if !ok || w == nil {
+		return nil
+	}
+	_, _, in, chain, err := d.focusedAt(ctx, c)
+	if err != nil || len(chain) == 0 || in.ID != w.ID {
+		return nil
+	}
+	return chain[len(chain)-1]
+}
+
 // press judges a key where it goes, then aims it and presses it.
 func (d *Driver) press(ctx context.Context, t keyTarget, c checkArgs, key string, mods []string) (*result, error) {
 	el, w, where, err := d.target(ctx, t)
@@ -251,6 +270,9 @@ func (d *Driver) press(ctx context.Context, t keyTarget, c checkArgs, key string
 		return nil, err
 	}
 	what := intoSubmit(fmt.Sprintf("pressing %s%s in", key, held(mods)), where, el)
+	if el == nil {
+		el = d.inFocus(ctx, w)
+	}
 	if keySubmits(key, mods, el, key == "enter" && d.enterTypes(ctx, el, w)) {
 		what = fmt.Sprintf("pressing %s%s in %s", key, held(mods), where)
 	}

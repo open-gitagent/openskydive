@@ -53,7 +53,7 @@ func play(d guard.Driver, hv *heldVault, pictures func() bool, ag agentSetup) se
 		if err != nil {
 			return protocol.OutcomeFailed, fmt.Sprintf("the guard cannot take the session: %v", err)
 		}
-		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, nil, nil, nil, nil)
+		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, nil, nil, nil, nil, nil)
 		defer done()
 		// A nil agent in the runner's interface would not be nil, so the
 		// runner is given no agent at all when there is none.
@@ -132,13 +132,15 @@ func chat(ctx context.Context, session *sessions.Session, d guard.Driver, v vaul
 	// is, not through the guard: a chat holds no sealed value a picture
 	// could show, and the computer's own setting still turns pictures off.
 	var look func(context.Context) (model.Image, error)
+	var windows func(context.Context) string
 	if s.Watch {
 		if !pictures() {
 			return protocol.OutcomeFailed, "the agent cannot watch the screen: " + errScreenshotsOff.Error()
 		}
 		look = func(ctx context.Context) (model.Image, error) { return lookAt(ctx, d) }
+		windows = func(ctx context.Context) string { return windowsAt(ctx, d) }
 	}
-	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited, session.Clips, look)
+	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited, session.Clips, look, windows)
 	defer done()
 	if a == nil {
 		return protocol.OutcomeFailed, "a chat needs the agent: " + why
@@ -174,6 +176,22 @@ func lookAt(ctx context.Context, d guard.Driver) (model.Image, error) {
 		return model.Image{}, err
 	}
 	return model.Image{MediaType: "image/jpeg", Data: base64.StdEncoding.EncodeToString(frame)}, nil
+}
+
+// windowsAt lists the open windows as driver d's find_windows says them,
+// to go with a picture of the screen; "" when it cannot.
+func windowsAt(ctx context.Context, d guard.Driver) string {
+	ctx, cancel := context.WithTimeout(ctx, screenLimit)
+	defer cancel()
+	res, err := d.Call(ctx, "find_windows", map[string]any{})
+	if err != nil {
+		return ""
+	}
+	r, err := readResult(res)
+	if err != nil || r.IsError {
+		return ""
+	}
+	return r.text("\n")
 }
 
 // modelKeyFor reads the key of the model session s's agent runs on from

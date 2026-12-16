@@ -241,7 +241,7 @@ func (d *Driver) clickElement(ctx context.Context, args json.RawMessage) (*resul
 		}
 	}
 	return d.pointerAt(ctx, a.pointArgs, a.Button, a.Count, mods, func(s spot) (checked, error) {
-		return d.check(ctx, a.checkArgs, d.judgeSpot("clicking", a.Token, s), s.w)
+		return d.check(ctx, a.checkArgs, d.judgeSpot(ctx, "clicking", a.Token, s), s.w)
 	})
 }
 
@@ -260,7 +260,7 @@ func (d *Driver) clickElement(ctx context.Context, args json.RawMessage) (*resul
 func (d *Driver) clickOnPage(ctx context.Context, token string, sn *snapshot, n *Element, c checkArgs) (*result, error) {
 	reached, werr := d.opts.Pages.WatchPress(ctx, n.Ref)
 	r, err := d.pointerAt(ctx, pointArgs{Token: token}, "left", 1, nil, func(s spot) (checked, error) {
-		return d.check(ctx, c, d.judgeSpot("clicking", token, s), s.w)
+		return d.check(ctx, c, d.judgeSpot(ctx, "clicking", token, s), s.w)
 	})
 	if err != nil || werr != nil {
 		return r, err
@@ -376,7 +376,7 @@ func (d *Driver) doubleClickElement(ctx context.Context, args json.RawMessage) (
 		return nil, err
 	}
 	return d.pointerAt(ctx, a.pointArgs, "left", 2, nil, func(s spot) (checked, error) {
-		return d.check(ctx, a.checkArgs, d.judgeSpot("double clicking", a.Token, s), s.w)
+		return d.check(ctx, a.checkArgs, d.judgeSpot(ctx, "double clicking", a.Token, s), s.w)
 	})
 }
 
@@ -462,10 +462,20 @@ func judgeClick(verb, token string, n *Element) string {
 }
 
 // judgeSpot names a pointer action that may send or submit: one on an
-// element that does, or one at a bare point, where the driver cannot tell
-// what it lands on, which is never taken as safe.
-func (d *Driver) judgeSpot(verb, token string, s spot) string {
+// element that does, or one at a bare point where the driver cannot tell
+// what it lands on, which is never taken as safe. A bare point is judged
+// by the element the screen has there, as an agent that works from a
+// picture of the screen clicks points; a window alone is no element.
+func (d *Driver) judgeSpot(ctx context.Context, verb, token string, s spot) string {
 	if token == "" {
+		if c, ok := d.backend.(Capturer); ok {
+			if _, chain, err := c.ElementAt(ctx, s.x, s.y); err == nil && len(chain) > 0 && chain[len(chain)-1].Role != "window" {
+				if n := chain[len(chain)-1]; submits(n) {
+					return fmt.Sprintf("%s %s (%s %q)", verb, s.what, n.Role, n.Name)
+				}
+				return ""
+			}
+		}
 		return verb + " " + s.what + " (what is there is not known)"
 	}
 	_, n, err := d.snaps.find(token)
@@ -530,7 +540,7 @@ func (d *Driver) dragElement(ctx context.Context, args json.RawMessage) (*result
 	if err != nil {
 		return nil, fmt.Errorf("to: %w", err)
 	}
-	k, err := d.check(ctx, a.checkArgs, d.judgeSpot("dropping onto", a.To.Token, to), to.w)
+	k, err := d.check(ctx, a.checkArgs, d.judgeSpot(ctx, "dropping onto", a.To.Token, to), to.w)
 	if err != nil {
 		return nil, err
 	}

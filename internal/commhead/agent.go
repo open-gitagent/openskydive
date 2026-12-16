@@ -41,8 +41,8 @@ RESULT {"status": "needs_person", "why": "<what a person must decide>"}`
 // chatRules are what the harness adds to the agent's own instructions in a
 // chat: a person's tasks in turn, through the tools, a short word when each
 // is done and none before, this computer's own apps, a page opened in one
-// call, elements from the window's text first and a point off the picture
-// where the text names nothing, expect on what may send or submit, which a person may approve
+// call, the picture of the screen first where the chat gives one and the
+// window's text where the picture is not enough, expect on what may send or submit, which a person may approve
 // first, and nothing deleted, which the guard refuses in a chat whatever
 // the agent says. A chat holds no sealed values, so they say nothing of
 // them.
@@ -51,8 +51,9 @@ Do the task the person gives you, then stop and say in a sentence or two what yo
 Use this computer's own apps. A remote desktop or a virtual machine in a window is another computer: work inside one only when the person names it. When the person names an app this computer does not have, open the one like it that it has, and say which.
 The window named OpenSkydive is how the person talks to you: never read it, click it, move it or close it.
 To open a web page or to search the web, call open_app once with the browser and urls, a search as its address, such as "https://www.google.com/search?q=desktop+agents": never open a tab and type an address into it.
-Read the window as text before you act on it, and act on the elements the read names: that is exact and quick. When you are given the screen as a picture, it is the screen as it is now: use it to see where things are and whether an action worked, and never call read_screen for another. Where the read does not name what you need, as in a drawing, a game or a remote desktop, click the point you read off the picture. In a browser, where the read does not tell elements apart, outline_page gives the page's own code.
-After you click a field or a search box the keyboard is in it: type there with type_keys on the window, and do not read the window again to find the field. When a read with query shows no field to type in, read the window once without query. A field may complete what you type: leave what it adds, and never type the words again. Press Enter in a search box with send_key on that box's element.
+When you are given the screen as a picture with its open windows, that is the screen as it is now: act from it at once. Click the point you read off the picture, with click_element and x and y alone; type with type_keys and press keys with send_key or send_shortcut on the window's id from the list. Never call find_windows or read_screen then, and never read a window to check an action: the next picture shows what it did. Actions that need no look in between go together in one run_batch. Read a window as text with read_window only when a click at a point missed, or you need words too small to read in the picture, and then act on the elements it names.
+With no picture, read the window before you act on it; in a browser, where the read does not tell elements apart, outline_page gives the page's own code.
+After you click a field or a search box the keyboard is in it: type there with type_keys on the window, and press Enter with send_key on the window. A field may complete what you type: leave what it adds, and never type the words again.
 An action that may send, submit, save or close (Enter in a message or form box, a Send, Submit or Save button, Ctrl+S, closing a window) needs expect, the fields as they must be when it goes; the computer checks them, and may first ask the person to approve the action. Call it alone, not in a batch. If the person refuses it, do not try it another way: say what you would have done.
 Never delete anything: the computer refuses it in a chat, and never opens a shell or a terminal, nor types into one. When a task needs one, stop and say so, and the person does it.`
 
@@ -104,7 +105,7 @@ type sessionAgent interface {
 // sent with none, the computer cannot run one, or the definition breaks a
 // rule. done removes gitagent's folder once the session has ended.
 func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKey string, g *guard.Guard, told func() []string, unread, stop func() bool,
-	waited func() time.Duration, clips func() [][]byte, look func(context.Context) (model.Image, error)) (a sessionAgent, why string, done func()) {
+	waited func() time.Duration, clips func() [][]byte, look func(context.Context) (model.Image, error), windows func(context.Context) string) (a sessionAgent, why string, done func()) {
 	done = func() {}
 	harness := s.Agent.Harness
 	connector, name, _ := protocol.SplitModel(s.Agent.Model)
@@ -120,7 +121,7 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 		return nil, "its definition breaks a rule: " + strings.ReplaceAll(err.Error(), "\n", "; "), done
 	}
 	common := agentSession{guard: g, tools: ag.tools, limit: stepLimit, idle: ag.idle, lg: ag.lg,
-		told: told, unread: unread, clips: clips, look: look, stopAsked: stop, waited: waited, answers: s.Answers}
+		told: told, unread: unread, clips: clips, look: look, windows: windows, stopAsked: stop, waited: waited, answers: s.Answers}
 	if stop != nil {
 		common.sinceInput = ag.sinceInput
 	}
@@ -198,6 +199,9 @@ type agentSession struct {
 	// look takes a picture of the screen as it is now, for a live agent's
 	// model to watch it; nil when the chat does not let it.
 	look func(context.Context) (model.Image, error)
+	// windows lists the open windows as the driver's find_windows says
+	// them, to go with that picture; nil when the chat does not watch.
+	windows func(context.Context) string
 	// unread reports whether told has something to give; nil when nobody
 	// can tell the agent anything.
 	unread func() bool

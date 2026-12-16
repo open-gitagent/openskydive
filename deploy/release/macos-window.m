@@ -223,6 +223,10 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[self.page evaluateJavaScript:@"if (!location.hash.startsWith('#/talk')) { location.hash = '#/talk'; } document.documentElement.dataset.island = 'on'" completionHandler:nil];
 	[self.island orderFrontRegardless];
 	[self.window orderOut:nil];
+	// The app gives up the front: macOS lets no other program bring a
+	// window forward past the app in front, so while this app held it
+	// the agent could not bring forward the window it works in.
+	[NSApp deactivate];
 }
 
 // showWindow moves the page back into the window and hides the island.

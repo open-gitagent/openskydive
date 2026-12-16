@@ -138,14 +138,16 @@ A value the driver does not know is refused when it starts, never guessed.
   a plain table does not count, as pages lay forms out in tables;
   except a plain Enter in a search box (the role, or "search" or "find"
   in its name, as a browser's "Address and search bar"), which looks
-  something up and sends nothing; and
+  something up and sends nothing; Enter aimed at a window alone is judged
+  by the field with the keyboard focus in it; and
   except a plain Enter in an app's multi-line editor (an editable
   `document`, as Notepad's "Text editor", or an editable `textbox` marked
   `multiline`), where Enter starts a new line, unless it is in a browser's
   window (a page's form may send on any Enter) or named for a message (a
   chat's box sends); Space or Enter on a submit control; closing a window, by
   its button or by a key (Alt+F4, Ctrl+W, Cmd+W, Cmd+Q); a click or a drop
-  at a bare point; Enter in a file dialog titled with a submit word; and any
+  at a bare point where the screen has a submit control, or no element
+  the driver can read (a window alone is none); Enter in a file dialog titled with a submit word; and any
   keys, typing or paste aimed at a submit control, since the driver may
   click that control to give it the focus. Any action may carry `expect` (fields and the
   values or checked states they must show); the driver reads them again just

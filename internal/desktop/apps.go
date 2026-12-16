@@ -227,8 +227,14 @@ func (d *Driver) openApp(ctx context.Context, args json.RawMessage) (*result, er
 		}
 		for _, w := range ws {
 			handed := SameName(w.App, app) && w.Title != titles[w.ID]
-			if w.Focused && time.Since(start) > reuseWait && ((pid > 0 && w.PID == pid) || (tab && SameName(w.App, a.Name)) || handed) {
+			// A page opened in a browser that runs already opens no window,
+			// and the browser need not be in front for it to load.
+			inTab := tab && SameName(w.App, a.Name)
+			if time.Since(start) > reuseWait && (inTab || w.Focused && ((pid > 0 && w.PID == pid) || handed)) {
 				text := fmt.Sprintf("pid %d was running already: window %d %s is in front", w.PID, w.ID, clip(w.Title, lineWidth))
+				if !w.Focused {
+					text = fmt.Sprintf("pid %d was running already: window %d %s", w.PID, w.ID, clip(w.Title, lineWidth))
+				}
 				if len(a.URLs) > 0 {
 					text += "; the page opens in it, and may still be loading"
 				}
