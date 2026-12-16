@@ -255,13 +255,16 @@ next start.
   reads what was heard. The other harnesses take typed words alone, and
   the page reads the words from the recording for them.
 
-- **A live chat may let its agent watch the screen**: with the session's
+- **A chat may let its agent watch the screen**, in the live harness or
+  Comm Head's own loop, which adds the picture before each completion and
+  keeps the newest alone, so its agent takes none itself: with the session's
   `watch`, the model is given a picture of the screen (a JPEG, as the
   stream sends) before each of its answers, when the screen has changed
   since the last one, and only the two newest stay in the conversation.
   The model service takes pictures, not video. The pictures are for
-  seeing; an action still names an element the tools read, so a press
-  lands on a real control. They are taken from the driver directly, not
+  seeing; an action names an element the tools read, so a press lands on
+  a real control, and a point read off the picture only where the read
+  names nothing. They are taken from the driver directly, not
   through the guard: a chat holds no sealed value a picture could show.
   A chat asking to watch fails on a computer whose screenshots are
   turned off, and no picture is kept or logged.

@@ -25,17 +25,25 @@ res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res/bin" "$res/web" "$res/agents" "$res/deploy/quickstart"
 
 go build -trimpath -ldflags "-X main.version=$version" -o "$res/bin/" "$root/cmd/commhead" "$root/cmd/console" "$root/cmd/desktop-driver"
+# clang and file name Intel's processor their own way.
+[ "$arch" = amd64 ] && built=x86_64 || built=$arch
+# gitagent goes beside Comm Head when one built for this processor is
+# there (make gitagent); without it Comm Head runs the agent itself.
+for agent in "$root/bin/gitagent-darwin-$arch" "$root/bin/gitagent"; do
+	if [ -f "$agent" ] && file "$agent" | grep -q "$built"; then
+		cp "$agent" "$res/bin/gitagent"
+		break
+	fi
+done
 cp -R "$root/web/dist" "$res/web/dist"
 cp "$root/deploy/quickstart/quickstart.sh" "$res/deploy/quickstart/"
-# clang names Intel's processor its own way.
-[ "$arch" = amd64 ] && built=x86_64 || built=$arch
 clang -fobjc-arc -O2 -arch "$built" -mmacosx-version-min=13.0 -framework Cocoa -framework WebKit \
 	-o "$app/Contents/MacOS/OpenSkydive" "$root/deploy/release/macos-window.m"
 python3 - "$root/agents/operator" >"$res/agents/operator.json" <<'PY'
 import json, pathlib, sys
 folder = pathlib.Path(sys.argv[1])
 files = {name: (folder / name).read_text() for name in ("agent.yaml", "SOUL.md", "RULES.md")}
-print(json.dumps({"model": "openai:gpt-realtime-2.1", "harness": "live", "files": files}))
+print(json.dumps({"model": "openai:gpt-5.5", "harness": "own", "files": files}))
 PY
 
 cat >"$app/Contents/Info.plist" <<PLIST

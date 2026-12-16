@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts OpenSkydive on this computer alone, for trying it out: Comm Head
 # and the Console on loopback, this computer added to the Console, and an
-# agent in the live harness ready to chat with.
+# agent ready to chat with.
 #
 # The model's key is entered on the page's Setup screen the first time,
 # and kept in a file here that only this user reads: the Console writes
@@ -67,10 +67,10 @@ elif command -v python3 >/dev/null; then
 import json, pathlib, sys
 folder = pathlib.Path(sys.argv[1])
 files = {name: (folder / name).read_text() for name in ("agent.yaml", "SOUL.md", "RULES.md")}
-print(json.dumps({"model": "openai:gpt-realtime-2.1", "harness": "live", "files": files}))
+print(json.dumps({"model": "openai:gpt-5.5", "harness": "own", "files": files}))
 PY
 else
-	echo "no python3 here, so no agent was added: add one on the Agents screen, with the harness Live"
+	echo "no python3 here, so no agent was added: add one on the Agents screen"
 fi
 
 echo "OpenSkydive is running: open http://$console. It asks for your model key the first time."

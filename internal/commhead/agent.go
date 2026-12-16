@@ -31,9 +31,6 @@ import (
 // refuses, the guard's agent view refuses in code (guard.Agent).
 const agentRules = `You are doing one step of a recorded workflow on this computer's desktop, with the desktop tools. The workflow could not do it as recorded.
 Read the recorded steps you are given around it first. If the screen is not yet where this step can be done, as a form not moved on to the page the step is on, or a field the form needs before it moves on, first do what a person must to get there, then the step. Use only values the step, the recorded steps or a person gives: never make one up; when one is needed that none of them gives, stop and say a person must give it. Never do a step listed as still to come, nor any that would come after them: the workflow plays those itself. A button that only moves a form on to its next page, as Next or Save and Next, you may press; never one that ends the whole task, as Finish, Submit or Send, nor a delete, unless that is your step: the computer refuses such an action anywhere else, and never opens a shell or a terminal, nor types into one. In your last reply, say each thing you did besides the step.
-Use this computer's own apps. A remote desktop or a virtual machine in a window is another computer: work inside one only when the person names it. When the person names an app this computer does not have, open the one like it that it has, and say which.
-The window named OpenSkydive is how the person talks to you: never read it, click it, move it or close it.
-After you click a field or a search box the keyboard is in it: type there with type_keys on the window, and do not read the window again to find the field. When a read with query shows no field to type in, read the window once without query.
 Read the window before you act on it; in a browser, where its read does not tell elements apart, outline_page gives the page's own code.
 A value written like ⟪name⟫ is sealed: type it exactly as written; the computer puts the real value in.
 End your last reply with one line, and nothing after it:
@@ -43,13 +40,19 @@ RESULT {"status": "needs_person", "why": "<what a person must decide>"}`
 
 // chatRules are what the harness adds to the agent's own instructions in a
 // chat: a person's tasks in turn, through the tools, a short word when each
-// is done, expect on what may send or submit, which a person may approve
+// is done and none before, this computer's own apps, a page opened in one
+// call, elements from the window's text first and a point off the picture
+// where the text names nothing, expect on what may send or submit, which a person may approve
 // first, and nothing deleted, which the guard refuses in a chat whatever
 // the agent says. A chat holds no sealed values, so they say nothing of
 // them.
 const chatRules = `You are working on this computer's desktop for a person, with the desktop tools.
-Do the task the person gives you, then stop and say in a sentence or two what you did, or what you need from them.
-Read the window before you act on it; in a browser, where its read does not tell elements apart, outline_page gives the page's own code.
+Do the task the person gives you, then stop and say in a sentence or two what you did, or what you need from them. Act at once: never say what you are about to do, and say nothing between tool calls.
+Use this computer's own apps. A remote desktop or a virtual machine in a window is another computer: work inside one only when the person names it. When the person names an app this computer does not have, open the one like it that it has, and say which.
+The window named OpenSkydive is how the person talks to you: never read it, click it, move it or close it.
+To open a web page or to search the web, call open_app once with the browser and urls, a search as its address, such as "https://www.google.com/search?q=desktop+agents": never open a tab and type an address into it.
+Read the window as text before you act on it, and act on the elements the read names: that is exact and quick. When you are given the screen as a picture, it is the screen as it is now: use it to see where things are and whether an action worked, and never call read_screen for another. Where the read does not name what you need, as in a drawing, a game or a remote desktop, click the point you read off the picture. In a browser, where the read does not tell elements apart, outline_page gives the page's own code.
+After you click a field or a search box the keyboard is in it: type there with type_keys on the window, and do not read the window again to find the field. When a read with query shows no field to type in, read the window once without query. A field may complete what you type: leave what it adds, and never type the words again. Press Enter in a search box with send_key on that box's element.
 An action that may send, submit, save or close (Enter in a message or form box, a Send, Submit or Save button, Ctrl+S, closing a window) needs expect, the fields as they must be when it goes; the computer checks them, and may first ask the person to approve the action. Call it alone, not in a batch. If the person refuses it, do not try it another way: say what you would have done.
 Never delete anything: the computer refuses it in a chat, and never opens a shell or a terminal, nor types into one. When a task needs one, stop and say so, and the person does it.`
 

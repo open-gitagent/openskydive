@@ -36,6 +36,9 @@ var (
 	answerWords = []string{"yes", "ok"}
 	// messageWords name a box whose Enter sends what it holds.
 	messageWords = []string{"message", "reply", "comment", "chat", "post", "compose"}
+	// searchWords name a box whose Enter looks something up, as a search
+	// box or a browser's "Address and search bar".
+	searchWords = []string{"search", "find"}
 	// clickRoles are the controls a click acts on as a press.
 	clickRoles = map[string]bool{"button": true, "link": true, "menuitem": true, "menuitemcheckbox": true, "menuitemradio": true}
 )
@@ -326,7 +329,8 @@ func submits(n *Element) bool {
 // the element that gets it, or nil when only its window is known, and
 // typing says a plain Enter there is typing (enterTypes), as in a
 // spreadsheet's cell or Notepad's text (Ctrl or another key held with it
-// may still send). Ctrl+J and Ctrl+M are a line feed and a carriage
+// may still send). A plain Enter in a search box is no submit either: it
+// looks something up. Ctrl+J and Ctrl+M are a line feed and a carriage
 // return, which a terminal and many fields take as an Enter, so they are
 // judged as one.
 func keySubmits(key string, mods []string, el *Element, typing bool) bool {
@@ -341,6 +345,9 @@ func keySubmits(key string, mods []string, el *Element, typing bool) bool {
 	case closesWindow(key, mods):
 		return true
 	case key == "enter" && typing && len(mods) == 0:
+		return false
+	case key == "enter" && plain && el != nil && (el.Role == "searchbox" || hasWord(el.Name, searchWords)):
+		// A search sends nothing to anyone.
 		return false
 	case key == "enter":
 		// In a field, an Enter may submit its form whatever is held with it

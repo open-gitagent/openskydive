@@ -23,7 +23,7 @@ their encoding and their checks; no HTTP.
 | `from` | For trying a workflow out: the id of the step the session starts at, the steps before it left out; left out, its first |
 | `pause_at` | For trying a workflow out: the ids of the steps the session pauses before, the first time it comes to each (a step of the rows, before the first row's only), as if a person had paused it there |
 | `permission_mode` | A chat's alone: how its agent's actions that may send, submit, save or close go: `ask` (the default, and left out too), each waits for a person's approval; `auto`, each goes without asking. Never with `workflow` |
-| `watch` | A live chat's alone: `true` has Comm Head give the agent's model a picture of the screen before each of its answers, when the screen has changed. Left out, the model sees the screen only through its tools. Refused for a workflow's session and for another harness |
+| `watch` | A chat's, in the live harness or Comm Head's own loop: `true` has Comm Head give the agent's model a picture of the screen before each of its answers, when the screen has changed. Left out, the model sees the screen only through its tools. Refused for a workflow's session and for gitagent, which runs its own loop |
 
 No secret travels with a session, not even its name: the workflow names
 the secrets it needs (`⟪ebs-password⟫`), and Comm Head reads them from its

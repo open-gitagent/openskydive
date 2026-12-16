@@ -52,8 +52,8 @@ const app = (window as { webkit?: { messageHandlers?: { osd?: { postMessage(show
 
 // Talk is one chat with the agent on the first computer, which on a
 // person's own computer is this one. The chat starts with the first thing
-// said or typed, with the agent the keys can run: the live agent when
-// there is one, which hears speech and watches the screen. What is said
+// said or typed, with the agent the keys can run, which is given the
+// screen as it works; what is said is sent to it as words. What is said
 // while it works changes its task. A Console with no key yet shows the
 // Setup screen first, and a chat already going is taken up, not started
 // twice.
@@ -147,7 +147,7 @@ export function Talk() {
     if (chat.current) {
       return Promise.resolve(chat.current);
     }
-    starting.current ??= startChat(computer.id, agent.id, "", "ask", live)
+    starting.current ??= startChat(computer.id, agent.id, "", "ask", live || agent.harness === "own")
       .then((s) => {
         chat.current = s.id;
         setRun(s.id);
@@ -217,7 +217,7 @@ export function Talk() {
         ? doing && (!answer || doing.id > answer.id)
           ? `${toolTitle(doing.tool ?? "")}…`
           : "Working… say something new to change the task."
-        : live
+        : setup.keys.openai
           ? "Click the orb or tap Fn twice, then say what to do. It acts when you pause."
           : "Type what the agent should do. Voice needs an OpenAI key.";
 
@@ -227,7 +227,7 @@ export function Talk() {
         orb
         busy={working}
         disabled={!!blocked}
-        onWords={(words) => setText((had) => (had ? `${had} ${words}` : words))}
+        onWords={(words) => tell({ action: "message", text: words })}
         onClip={live ? (clip) => tell({ action: "message", clip }) : undefined}
       />
       <p className="talk-status quiet" role="status">

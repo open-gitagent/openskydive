@@ -310,7 +310,7 @@ type startRequest struct {
 	// Permissions is a chat's permission mode, ask or auto; "" for a
 	// workflow's session.
 	Permissions string
-	// Watch is a live chat's: its agent's model is given the screen as
+	// Watch is a chat's, in the live harness or Comm Head's own loop: its agent's model is given the screen as
 	// pictures. Actor is who asked for that, as the audit log says it.
 	Watch   bool
 	Actor   string

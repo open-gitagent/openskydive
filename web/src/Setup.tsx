@@ -17,7 +17,7 @@ import {
   type SystemPermissions,
 } from "./api";
 import { go } from "./route";
-import { errorText, usualLiveModel } from "./ui";
+import { errorText, usualModel } from "./ui";
 
 // usualClaudeModel is the model an agent runs on with a Claude key alone.
 const usualClaudeModel = "anthropic:claude-opus-5-5";
@@ -44,15 +44,16 @@ const services = [
 export const usualAgent = "operator";
 
 // fitAgent sets that agent to what the keys can run, and answers the
-// agents as they are then: the real-time model with an OpenAI key, which
-// hears speech, and Claude through Comm Head's own loop with a Claude key
-// alone. With no key, or an agent a person changed to another model with
-// a key, nothing is changed.
+// agents as they are then: GPT with an OpenAI key, Claude with a Claude
+// key alone, both in Comm Head's own loop, which is given the screen as
+// it works. An agent left on the live harness is moved too, as Talk runs
+// one loop. With no key, or an agent a person
+// changed to another model with a key, nothing is changed.
 export async function fitAgent(keys: Record<string, boolean>): Promise<Agent[]> {
   const agents = await listAgents();
   const listed = agents.find((a) => a.name === usualAgent);
-  const want = keys.openai ? { model: usualLiveModel, harness: "live" } : { model: usualClaudeModel, harness: "own" };
-  const runs = listed && keys[listed.model.split(":")[0]];
+  const want = { model: keys.openai ? usualModel : usualClaudeModel, harness: "own" };
+  const runs = listed && listed.harness !== "live" && keys[listed.model.split(":")[0]];
   if (!listed || runs || !(keys.openai || keys.anthropic)) {
     return agents;
   }

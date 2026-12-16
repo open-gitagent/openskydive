@@ -135,7 +135,10 @@ A value the driver does not know is refused when it starts, never guessed.
   a field whose ancestors, read at its middle, hold a grid, as a
   spreadsheet's, the element read there being the field itself, so a
   window over it counts as no grid), where Enter moves to the next cell;
-  a plain table does not count, as pages lay forms out in tables; and
+  a plain table does not count, as pages lay forms out in tables;
+  except a plain Enter in a search box (the role, or "search" or "find"
+  in its name, as a browser's "Address and search bar"), which looks
+  something up and sends nothing; and
   except a plain Enter in an app's multi-line editor (an editable
   `document`, as Notepad's "Text editor", or an editable `textbox` marked
   `multiline`), where Enter starts a new line, unless it is in a browser's

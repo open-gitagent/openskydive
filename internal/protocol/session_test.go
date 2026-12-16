@@ -69,12 +69,12 @@ func TestDecodeSessionRefusesBrokenRules(t *testing.T) {
 		{"a permission mode for a workflow", func(m map[string]any) { m["permission_mode"] = PermissionAuto },
 			"permission_mode is a chat's: leave it out for a workflow"},
 		{"a watch for a workflow", func(m map[string]any) { m["watch"] = true },
-			"watch is a live chat's: leave it out for a workflow or another harness"},
-		{"a watch for an agent that is not live", func(m map[string]any) {
+			"watch is a chat's, in the live harness or Comm Head's own loop: leave it out for a workflow or gitagent"},
+		{"a watch for an agent gitagent runs", func(m map[string]any) {
 			delete(m, "workflow")
 			delete(m, "rows")
 			m["watch"] = true
-		}, "watch is a live chat's: leave it out for a workflow or another harness"},
+		}, "watch is a chat's, in the live harness or Comm Head's own loop: leave it out for a workflow or gitagent"},
 		{"a permission mode not known", func(m map[string]any) {
 			delete(m, "workflow")
 			delete(m, "rows")

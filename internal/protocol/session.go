@@ -35,8 +35,9 @@ type Session struct {
 	// PermissionMode is a chat's: how its agent's actions that may send,
 	// submit, save or close go, PermissionAsk ("" too) or PermissionAuto.
 	PermissionMode string `json:"permission_mode,omitempty"`
-	// Watch is a live chat's: its agent's model is given the screen as a
-	// picture before each of its answers, when the screen has changed.
+	// Watch is a chat's, in the live harness or Comm Head's own loop: its
+	// agent's model is given the screen as a picture before each of its
+	// answers, when the screen has changed.
 	Watch bool `json:"watch,omitempty"`
 }
 
@@ -144,8 +145,8 @@ func (s Session) check() error {
 		return errors.New("from and pause_at name a workflow's steps, and need a workflow")
 	case hasWorkflow && s.PermissionMode != "":
 		return errors.New("permission_mode is a chat's: leave it out for a workflow")
-	case s.Watch && (hasWorkflow || s.Agent.Harness != HarnessLive):
-		return errors.New("watch is a live chat's: leave it out for a workflow or another harness")
+	case s.Watch && (hasWorkflow || s.Agent.Harness != HarnessLive && s.Agent.Harness != HarnessOwn):
+		return errors.New("watch is a chat's, in the live harness or Comm Head's own loop: leave it out for a workflow or gitagent")
 	case s.PermissionMode != "" && s.PermissionMode != PermissionAsk && s.PermissionMode != PermissionAuto:
 		return fmt.Errorf("permission_mode %q: give %s or %s", s.PermissionMode, PermissionAsk, PermissionAuto)
 	case len(s.Answers) > 0 && len(s.Answers) != len(s.Rows):

@@ -31,6 +31,10 @@ var keptToolText = 256 << 10
 // leftOut stands in for a tool's answer the conversation no longer sends.
 const leftOut = "(an earlier answer, left out to keep the conversation short: read again what you need)"
 
+// screenNow goes with the picture of the screen a chat that watches gives
+// the model before a completion.
+const screenNow = "The screen as it is now. x and y read off it are points on the screen."
+
 // pictureLeftOut stands in for pictures the conversation no longer sends.
 const pictureLeftOut = "(an earlier picture, left out: only the newest is sent)"
 
@@ -107,6 +111,9 @@ type conversation struct {
 	a        *ownAgent
 	messages []model.Message
 	tools    []model.Tool
+	// shown is the last picture of the screen the model was given, in a
+	// chat that lets it watch.
+	shown string
 }
 
 // begin starts a conversation whose instructions are the definition's
@@ -185,6 +192,28 @@ func (a *ownAgent) spent(used *protocol.Usage, row int, step string) {
 	}
 }
 
+// show adds the screen as it is now to the conversation, in a chat that
+// lets its agent watch, when it has changed since the picture last given:
+// the agent sees where things are with every completion, and takes no
+// picture itself. trim then leaves the newest picture alone. A picture
+// that cannot be taken stops no answer: the agent still has its tools.
+func (c *conversation) show(ctx context.Context) {
+	if c.a.look == nil {
+		return
+	}
+	picture, err := c.a.look(ctx)
+	if err != nil {
+		c.a.lg.Printf("take a picture of the screen for the agent: %v", err)
+		return
+	}
+	if picture.Data == c.shown {
+		return
+	}
+	c.shown = picture.Data
+	c.messages = append(c.messages, model.Message{Role: "user", Content: screenNow, Images: []model.Image{picture}})
+	c.trim()
+}
+
 // turn plays one turn over the model's completions, as modelTalk says.
 func (c *conversation) turn(ctx context.Context, text string, row int, step string) (string, error) {
 	a := c.a
@@ -193,6 +222,7 @@ func (c *conversation) turn(ctx context.Context, text string, row int, step stri
 	defer a.spent(&used, row, step)
 	said := ""
 	for range maxRounds {
+		c.show(ctx)
 		reply, err := a.client.Converse(ctx, a.model, c.messages, c.tools)
 		if err != nil {
 			return "", errors.New(a.hide(err.Error()))

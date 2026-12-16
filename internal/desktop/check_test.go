@@ -438,3 +438,28 @@ func TestAnActionThatMayFinishIsHeldForAPerson(t *testing.T) {
 		t.Errorf("a click on Bold with _outward hold answered %q", r.text())
 	}
 }
+
+// TestEnterInASearchBoxIsNoSubmit checks that a plain Enter in a search
+// box, or in a browser's address bar, is not judged outward: it looks
+// something up, and sends nothing to anyone. Enter in another field is
+// still judged.
+func TestEnterInASearchBoxIsNoSubmit(t *testing.T) {
+	f := newFake()
+	f.tree.Children = append(f.tree.Children,
+		&Element{Role: "textbox", Name: "Search", States: []string{"editable"}, Settable: true, Ref: "search"},
+		&Element{Role: "textbox", Name: "Address and search bar", States: []string{"editable"}, Settable: true, Ref: "address"})
+	c := serveFake(t, f)
+	r := c.tool("read_window", map[string]any{"window_id": 11})
+	items, _ := r.Structured["items"].([]any)
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		name, _ := m["name"].(string)
+		if name != "Search" && name != "Address and search bar" && name != "Title" {
+			continue
+		}
+		pressed := c.tool("send_key", map[string]any{"element_token": m["token"], "key": "enter"})
+		if got := pressed.Structured["outward"] == true; got != (name == "Title") {
+			t.Errorf("Enter in %q judged outward %v: %q", name, got, pressed.text())
+		}
+	}
+}

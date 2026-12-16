@@ -118,7 +118,8 @@ computer.
 
 - **macOS, `OpenSkydive.app` in a `.dmg`** (`deploy/release/macos-app.sh`):
   its program is `macos-window.m`, a window with the system's web view,
-  compiled with the system's compiler, so nothing is carried. It runs the
+  compiled with the system's compiler, so nothing is carried; gitagent
+  goes in beside Comm Head when one built for the processor is there. It runs the
   quick start's script and stops it on quit; a copy of the script left by
   an app that crashed is stopped first. It asks macOS for Accessibility
   and Screen Recording itself as it starts, so they are listed under the

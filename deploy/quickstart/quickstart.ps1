@@ -1,6 +1,6 @@
 # Starts OpenSkydive on this Windows computer alone, for trying it out:
 # Comm Head and the Console on loopback, this computer added to the
-# Console, and an agent in the live harness ready to chat with.
+# Console, and an agent ready to chat with.
 #
 # Build first, from the repo's folder: go build -o bin\ .\cmd\...  and, in
 # web\, npm ci and npm run build. The model's key is entered on the
@@ -62,7 +62,7 @@ try {
     foreach ($name in 'agent.yaml', 'SOUL.md', 'RULES.md') {
         $files[$name] = [IO.File]::ReadAllText((Join-Path $root "agents\operator\$name"))
     }
-    $agent = @{ model = 'openai:gpt-realtime-2.1'; harness = 'live'; files = $files } | ConvertTo-Json
+    $agent = @{ model = 'openai:gpt-5.5'; harness = 'own'; files = $files } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$at/api/agents" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($agent)) | Out-Null
 
     Write-Host "OpenSkydive is running: open $at. It asks for your model key the first time."

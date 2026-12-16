@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -491,5 +492,34 @@ func TestTimeWaitedForAPersonIsNotPartOfATasksLimit(t *testing.T) {
 	})
 	if outcome != protocol.OutcomeDone {
 		t.Errorf("the chat ended %s: %s", outcome, why)
+	}
+}
+
+// TestAChatThatWatchesGivesTheOwnLoopTheScreenBeforeEachStep checks that
+// in a chat that lets its agent watch, Comm Head's own loop gives the
+// model the screen as it is with every completion, the newest picture
+// alone, so the agent sees where things are without a call to take a
+// picture.
+func TestAChatThatWatchesGivesTheOwnLoopTheScreenBeforeEachStep(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"a"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"b"}`},
+		{Say: "RESULT {\"status\": \"done\"}"},
+	})
+	frames := 0
+	r.agent.look = func(context.Context) (model.Image, error) {
+		frames++
+		return model.Image{MediaType: "image/jpeg", Data: "frame" + strconv.Itoa(frames)}, nil
+	}
+	if taken, err := r.agent.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil || !taken.Done {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	first, _ := json.Marshal(r.lz.asked[0]["messages"])
+	if !strings.Contains(string(first), "data:image/jpeg;base64,frame1") {
+		t.Errorf("the first call was not given the screen:\n%s", first)
+	}
+	last, _ := json.Marshal(r.lz.asked[2]["messages"])
+	if n := strings.Count(string(last), "data:image/jpeg"); n != 1 || !strings.Contains(string(last), "base64,frame3") {
+		t.Errorf("the last call sent %d pictures, want the screen as it is now alone:\n%s", n, last)
 	}
 }
