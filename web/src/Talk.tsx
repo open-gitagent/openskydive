@@ -20,7 +20,7 @@ import {
 import { chatListens, chatWaits, useRun } from "./follow";
 import { go } from "./route";
 import { Approvals } from "./Session";
-import { fitAgent, usualAgent } from "./Setup";
+import { fitAgent, talkPermissions, usualAgent } from "./Setup";
 import { Speak, type Hearing } from "./Speak";
 import { Activity, stepWords } from "./Activity";
 import { errorText, whyNoAgent } from "./ui";
@@ -60,8 +60,8 @@ const app = (window as { webkit?: { messageHandlers?: { osd?: { postMessage(show
 //
 // In the product's own app the screen moves into the island when the
 // agent starts to work, so its window is not in the agent's way, and
-// comes back as the whole window when the agent asks the person to
-// approve something. In a browser that can, Keep on top moves the screen
+// stays there when the agent asks the person to approve something, which
+// is answered in the island. In a browser that can, Keep on top moves the screen
 // into a small window that stays above the other programs.
 export function Talk() {
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -75,6 +75,8 @@ export function Talk() {
   // the chat has it.
   const [hearing, setHearing] = useState<Hearing>("idle");
   const [heard, setHeard] = useState("");
+  // Why the microphone heard nothing in what was last said.
+  const [unheard, setUnheard] = useState("");
   // The chat's id as soon as it is known, and its start while under way,
   // so two things said together start one chat.
   const chat = useRef("");
@@ -126,12 +128,10 @@ export function Talk() {
   const working = !!run && !ended && listens && !chatWaits(events);
   const asked = events.filter((e) => e.kind === "approval_asked").length > events.filter((e) => e.kind === "approval_answered").length;
   useEffect(() => {
-    if (asked) {
-      app?.postMessage("window");
-    } else if (working) {
+    if (working) {
       app?.postMessage("island");
     }
-  }, [working, asked]);
+  }, [working]);
 
   if (!setup || !computers || !agents) {
     return <p className="notice">{error || "Getting ready…"}</p>;
@@ -145,13 +145,17 @@ export function Talk() {
       ? "No agent is added yet: add one under Advanced, Agents."
       : whyNoAgent(computer, agents);
 
+  // The model is given the screen as pictures unless the computer's
+  // screenshots are turned off, on the Setup screen.
+  const watches = (live || agent?.harness === "own") && computer?.last_health_check?.health?.screenshots !== "off";
+
   // begun gives the id of the chat to speak to, starting one when none
   // runs.
   function begun(): Promise<string> {
     if (chat.current) {
       return Promise.resolve(chat.current);
     }
-    starting.current ??= startChat(computer.id, agent.id, "", "ask", live || agent.harness === "own")
+    starting.current ??= startChat(computer.id, agent.id, "", talkPermissions(), watches)
       .then((s) => {
         chat.current = s.id;
         setRun(s.id);
@@ -218,14 +222,18 @@ export function Talk() {
       ? "Hearing you…"
       : hearing === "sending"
         ? "Got it. Writing down what you said…"
-        : run && !listens
-          ? "Starting the agent…"
+        : asked
+          ? "The agent asks before it goes on:"
+          : run && !listens
+            ? "Starting the agent…"
           : working
             ? doing && (!answered || doing.id > answered.id) && doing.decision !== "refuse"
               ? `${stepWords(doing.tool ?? "", doing.input)}…`
               : "Working out the next step…"
             : hearing === "listening"
-              ? "Listening. Say what to do."
+              ? unheard
+                ? "I did not catch that. Say it again."
+                : "Listening. Say what to do."
               : stopped
                 ? "Stopped. Say or type what to do next."
                 : setup.keys.openai
@@ -241,7 +249,7 @@ export function Talk() {
   }
 
   const screen = (
-    <div className={`talk ${above ? "on-top" : ""} ${working ? "at-work" : ""}`}>
+    <div className={`talk ${above ? "on-top" : ""} ${working ? "at-work" : ""} ${asked ? "asked" : ""}`}>
       <div className="talk-head">
         <Speak
           orb
@@ -250,6 +258,7 @@ export function Talk() {
           onWords={say}
           onClip={live ? (clip) => tell({ action: "message", clip }) : undefined}
           onHearing={setHearing}
+          onProblem={setUnheard}
         />
         <p className={`talk-now ${hearing}`} role="status">
           {now}

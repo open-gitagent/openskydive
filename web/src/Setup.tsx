@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   askPermission,
+  checkHealth,
   getAgent,
   getPermissions,
   getSetup,
@@ -11,13 +12,15 @@ import {
   listComputers,
   saveAgent,
   saveKey,
+  setSettings,
   type Agent,
   type Computer,
+  type Permissions,
   type Setup,
   type SystemPermissions,
 } from "./api";
 import { go } from "./route";
-import { errorText, usualModel } from "./ui";
+import { errorText, keep, kept, usualModel } from "./ui";
 
 // usualClaudeModel is the model an agent runs on with a Claude key alone.
 const usualClaudeModel = "anthropic:claude-opus-5-5";
@@ -100,6 +103,11 @@ export function SetupScreen() {
         <h2>2. Permissions</h2>
         {computer ? <SystemRows computer={computer} /> : <p className="notice">No computer is added yet, so there is nothing to check.</p>}
         <MicrophoneRow />
+      </section>
+      <section className="card form">
+        <h2>3. How the agent works</h2>
+        <AsksRow />
+        {computer && <PicturesRow computer={computer} onChanged={setComputer} />}
       </section>
       <div className="actions">
         <button type="button" className="primary" disabled={!ready} onClick={() => go("/talk")}>
@@ -236,6 +244,94 @@ function SystemRows({ computer }: { computer: Computer }) {
       ))}
       {error && <p className="notice bad">{error}</p>}
     </>
+  );
+}
+
+// asksKey is where this browser keeps whether Talk's agent asks first.
+const asksKey = "talk-permissions";
+
+// talkPermissions is the permission mode Talk starts its chat in: the
+// agent asks before it sends, saves or closes, unless the person chose on
+// the Setup screen that it does not.
+export function talkPermissions(): Permissions {
+  return kept(asksKey) === "auto" ? "auto" : "ask";
+}
+
+// AsksRow is the choice whether Talk's agent asks before an action that
+// sends, saves or closes something. It holds for the next chat.
+function AsksRow() {
+  const [asks, setAsks] = useState(talkPermissions() === "ask");
+
+  // choose keeps the choice in this browser.
+  function choose(on: boolean) {
+    keep(asksKey, on ? "ask" : "auto");
+    setAsks(on);
+  }
+
+  return (
+    <div className="setup-row">
+      <div className="setup-what">
+        <strong>Approvals</strong> <span className={asks ? "tag good" : "tag"}>{asks ? "Asks first" : "Does not ask"}</span>
+        <div className="quiet small">
+          {asks
+            ? "The agent asks you before it sends, saves or closes something. You answer in the island."
+            : "The agent goes on without asking."}{" "}
+          A change holds from the next chat.
+        </div>
+      </div>
+      <div className="setup-enter">
+        <button type="button" onClick={() => choose(!asks)}>
+          {asks ? "Do not ask" : "Ask first"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// PicturesRow is the computer's screenshots setting: whether a picture of
+// its screen is taken for the agent and sent to the model. Its Comm Head
+// keeps it, and changes it only between chats.
+function PicturesRow({ computer, onChanged }: { computer: Computer; onChanged: (c: Computer) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const now = computer.last_health_check?.health?.screenshots;
+
+  // send sends the setting, and reads the computer again to show it.
+  async function send(screenshots: "on" | "off") {
+    setBusy(true);
+    setError("");
+    try {
+      await setSettings(computer.id, { screenshots });
+      await checkHealth(computer.id);
+      const all = await listComputers();
+      onChanged(all.find((c) => c.id === computer.id) ?? computer);
+    } catch (err) {
+      setError(errorText(err));
+    }
+    setBusy(false);
+  }
+
+  if (!now) {
+    return null;
+  }
+  return (
+    <div className="setup-row">
+      <div className="setup-what">
+        <strong>Screen pictures</strong> <span className={now === "on" ? "tag good" : "tag"}>{now === "on" ? "On" : "Off"}</span>
+        <div className="quiet small">
+          {now === "on"
+            ? "The model is sent a picture of the screen before each step, which is the fast way."
+            : "No picture of the screen is taken for the agent or sent to the model. It reads windows as text, which is slower."}
+          {computer.in_use && " It changes between chats: end this chat first."}
+        </div>
+      </div>
+      <div className="setup-enter">
+        <button type="button" disabled={busy || !!computer.in_use} onClick={() => send(now === "on" ? "off" : "on")}>
+          {now === "on" ? "Turn off" : "Turn on"}
+        </button>
+      </div>
+      {error && <p className="notice bad">{error}</p>}
+    </div>
   );
 }
 

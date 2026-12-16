@@ -64,8 +64,12 @@ does not shut the microphone and a voice does not count as the room.
 The button tells its owner what it is doing (`onHearing`: idle,
 listening, hearing, sending), which the Talk screen shows in words, and
 it swells with the loudness it hears. What is sent is cut to begin just
-before the speech and sent as WAV, so the quiet before it is not read as
-words. The words are added to what the box holds, or the clip goes
+before the speech, counted back from the recording's end, and sent as
+WAV, so the quiet before it is not read as words. A thing said in which
+no words were found is told to the owner too (`onProblem`), and the Talk
+screen asks the person to say it again. Sound the browser put to sleep is
+woken at every look, and a microphone the system ended is asked for
+again. The words are added to what the box holds, or the clip goes
 straight to a live agent. It is not shown in a browser that cannot
 record, which is any page loaded over http from another computer.
 

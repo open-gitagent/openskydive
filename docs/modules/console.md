@@ -184,7 +184,8 @@ of another site and does not redraw in another face.
   in plain words ("Clicking at 310, 970", "Typing ...") with a mark for
   under way, done or failed and its reason when it gave one, and what the
   agent said. While the model is choosing, the last line counts the
-  seconds. Then any approval it asks for, the line to type on, Stop, End
+  seconds. Then any approval it asks for, its question said in plain
+  words ("Clicking at 234, 416?"), the line to type on, Stop, End
   chat and Details, which opens the chat's full
   screen. A chat already going on the computer is taken up, and one that
   ended is left. Keep on top moves the screen into a small window that
@@ -199,7 +200,13 @@ of another site and does not redraw in another face.
   Grant having the system ask; and the browser's microphone. Saving a key
   sets the `operator` agent to what the keys can run: the real-time model
   in the live harness with an OpenAI key, Claude in Comm Head's own loop
-  with a Claude key alone.
+  with a Claude key alone. A third part, how the agent works, holds two choices. Approvals:
+  whether Talk's agent asks before it sends, saves or closes (the chat's
+  permission mode, `ask` or `auto`), kept in this browser and used from
+  the next chat. Screen pictures: the computer's screenshots setting
+  (`PUT /api/computers/{id}/settings`), changed between chats; off, no
+  picture of the screen is taken for the agent or sent to the model, and
+  Talk starts its chat without the screen.
 - **Overview** (`#/overview`): a greeting, three
   insight cards over soft tints (runs failed in 7 days, computers not
   ready, rows done today), each opening its screen; runs today, rows done

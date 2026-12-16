@@ -23,6 +23,22 @@ function short(words: unknown, most = 48): string {
   return text.length > most ? text.slice(0, most - 1) + "…" : text;
 }
 
+// askedWords says an approval's question in plain words: "Allow
+// click_element with {"x":234,"y":416}?" becomes "Clicking at 234, 416?".
+// A question in another form, or one whose arguments were cut short, is
+// shown as it is.
+export function askedWords(text: string): string {
+  const asked = /^Allow (\w+) with (\{.*\})\?(.*)$/s.exec(text);
+  if (!asked) {
+    return text;
+  }
+  try {
+    return `${stepWords(asked[1], JSON.parse(asked[2]))}?${asked[3]}`;
+  } catch {
+    return text;
+  }
+}
+
 // stepWords says an action in plain words from its tool and what it was
 // called with, such as "Opening Google Chrome" or "Typing “hello”"; a
 // tool it does not know is named as it is.

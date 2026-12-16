@@ -134,8 +134,13 @@ computer.
   the top of the screen, above every other program's windows, so the
   window is not in the agent's way; a click there does not take the
   keyboard from the program the agent works in. The page asks for it by
-  the message `osd` (`island`, `window`), and comes back as the whole
-  window when the agent asks the person to approve something.
+  the message `osd` (`island`, `window`), and stays there when the agent asks the person to
+  approve something: the question and its two buttons take the place of
+  the list in the island. What the page's microphone did (listening,
+  hearing, how long a thing said was and how many words came back, never
+  the words) the page tells the app in messages that begin `mic: `, which
+  the app keeps with their time in `page.log` in its folder, so a
+  microphone that stopped hearing can be looked into afterwards.
 - **Windows, one `.exe`** (`cmd/openskydive`, `windows-launch.ps1`): the
   window is the system's browser, Edge, showing one page with no tabs or
   address bar and its own settings folder. The program's console window

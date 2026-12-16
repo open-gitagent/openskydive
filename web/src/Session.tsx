@@ -24,6 +24,7 @@ import {
   type SessionEvent,
   type WorkflowVersion,
 } from "./api";
+import { askedWords } from "./Activity";
 import { AnswerRows } from "./Answer";
 import { ChatView, permissionWords, TellAgent } from "./Chat";
 import { actionsOf, isPaused, pausedBefore, useRun } from "./follow";
@@ -605,7 +606,7 @@ export function Approvals({ id, events }: { id: string; events: SessionEvent[] }
       {waiting.map((a) => (
         <div key={a.id} className="approval">
           <p>
-            <strong>A person is asked:</strong> {a.text || "may the run go on with its next action?"}
+            <strong>A person is asked:</strong> {askedWords(a.text ?? "") || "may the run go on with its next action?"}
           </p>
           {sent.has(a.id) ? (
             <p className="quiet small">Answer sent: waiting for the run to take it.</p>

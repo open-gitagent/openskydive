@@ -1919,6 +1919,28 @@ fieldset.field {
   text-overflow: ellipsis;
 }
 
+/* An approval is answered in the island: it takes the place of the list
+   and the line to type on, as the panel has no room for all three. */
+:root[data-island] .talk.asked .activity,
+:root[data-island] .talk.asked .talk-type,
+:root[data-island] .talk.asked .talk-controls {
+  display: none;
+}
+
+:root[data-island] .approvals {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+:root[data-island] .approval p {
+  display: -webkit-box;
+  margin: 0 0 6px;
+  overflow: hidden;
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 :root[data-island] .talk-type input {
   padding: 6px 12px;
   font-size: 13px;

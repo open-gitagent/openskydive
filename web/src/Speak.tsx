@@ -46,14 +46,16 @@ const longestSaid = 15;
 export type Hearing = "idle" | "listening" | "hearing" | "sending";
 
 // pcmOf is what was said in a recording as plain samples: one channel of
-// 16-bit samples, clipRate a second, the low byte first. The first skip
-// seconds, in which nobody spoke, are left out: a speech service given
-// half a minute of the room before the words makes words up.
-async function pcmOf(recording: Blob, skip: number): Promise<Uint8Array<ArrayBuffer>> {
+// 16-bit samples, clipRate a second, the low byte first. Only its last
+// seconds are kept, in which the person spoke: a speech service given
+// half a minute of the room before the words makes words up. They are
+// counted from the end, as a recording may hold less than the time it
+// ran for.
+async function pcmOf(recording: Blob, last: number): Promise<Uint8Array<ArrayBuffer>> {
   const audio = new AudioContext();
   try {
     const heard = await audio.decodeAudioData(await recording.arrayBuffer());
-    const from = Math.min(skip, Math.max(0, heard.duration - 0.1));
+    const from = Math.max(0, Math.min(heard.duration - last, heard.duration - 0.1));
     const again = new OfflineAudioContext(1, Math.max(1, Math.ceil((heard.duration - from) * clipRate)), clipRate);
     const source = again.createBufferSource();
     source.buffer = heard;
@@ -72,8 +74,8 @@ async function pcmOf(recording: Blob, skip: number): Promise<Uint8Array<ArrayBuf
 // clipOf turns a recording into the clip a live agent's model hears: the
 // samples of pcmOf in base64. It gives "" for a recording longer than a
 // session takes.
-async function clipOf(recording: Blob, skip: number): Promise<string> {
-  const bytes = await pcmOf(recording, skip);
+async function clipOf(recording: Blob, last: number): Promise<string> {
+  const bytes = await pcmOf(recording, last);
   if (bytes.length > clipSeconds * clipRate * 2) {
     return "";
   }
@@ -86,8 +88,8 @@ async function clipOf(recording: Blob, skip: number): Promise<string> {
 
 // wavOf turns a recording into a WAV file of what was said, for the
 // speech service: the samples of pcmOf under a WAV's 44-byte header.
-async function wavOf(recording: Blob, skip: number): Promise<Blob> {
-  const bytes = await pcmOf(recording, skip);
+async function wavOf(recording: Blob, last: number): Promise<Blob> {
+  const bytes = await pcmOf(recording, last);
   const head = new DataView(new ArrayBuffer(44));
   const put = (at: number, word: string) => [...word].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
   put(0, "RIFF");
@@ -103,6 +105,14 @@ async function wavOf(recording: Blob, skip: number): Promise<Blob> {
   put(36, "data");
   head.setUint32(40, bytes.length, true);
   return new Blob([head, bytes], { type: "audio/wav" });
+}
+
+// note tells the product's own app what the microphone did, which the app
+// writes to a file, so a microphone that stopped hearing can be looked
+// into afterwards. It never carries what was said. A browser has no such
+// app, and nothing is noted there.
+function note(what: string) {
+  (window as { webkit?: { messageHandlers?: { osd?: { postMessage(m: string): void } } } }).webkit?.messageHandlers?.osd?.postMessage(`mic: ${what}`);
 }
 
 // beep sounds a short tone, so a person who starts or stops listening
@@ -139,6 +149,7 @@ export function Speak({
   orb,
   busy,
   onHearing,
+  onProblem,
 }: {
   disabled: boolean;
   onWords: (words: string) => void;
@@ -146,6 +157,7 @@ export function Speak({
   orb?: boolean;
   busy?: boolean;
   onHearing?: (now: Hearing) => void;
+  onProblem?: (words: string) => void;
 }) {
   const [state, setHearing] = useState<Hearing>("idle");
   // The orb, which swells with the voice: a person sees at once that the
@@ -156,14 +168,19 @@ export function Speak({
     setHearing(now);
     given.current.onHearing?.(now);
   };
-  const [problem, setProblem] = useState("");
+  const [problem, setShown] = useState("");
+  // setProblem keeps why nothing was heard, and tells the page.
+  const setProblem = (words: string) => {
+    setShown(words);
+    given.current.onProblem?.(words);
+  };
   // hush ends the listening under way; null while not listening.
   const hush = useRef<(() => void) | null>(null);
   // sending counts the things said that are being turned into words.
   const sending = useRef(0);
   // The newest of what the page gave, for a recording that ends later.
-  const given = useRef({ onWords, onClip, busy, onHearing });
-  given.current = { onWords, onClip, busy, onHearing };
+  const given = useRef({ onWords, onClip, busy, onHearing, onProblem });
+  given.current = { onWords, onClip, busy, onHearing, onProblem };
 
   // A person who leaves the chat while speaking is no longer heard, and
   // what they said last goes nowhere.
@@ -172,10 +189,10 @@ export function Speak({
   // said sends one thing the person said: as a clip when the agent's
   // model hears it itself, else as the words read from it. A recording
   // the browser cannot turn into a clip is read as words too.
-  async function said(recording: Blob, skip: number) {
+  async function said(recording: Blob, last: number) {
     const { onWords, onClip } = given.current;
     if (onClip) {
-      const clip = await clipOf(recording, skip).catch(() => "");
+      const clip = await clipOf(recording, last).catch(() => "");
       if (clip && (await onClip(clip))) {
         return;
       }
@@ -183,7 +200,8 @@ export function Speak({
     sending.current++;
     setState("sending");
     try {
-      const words = await hearSpeech(await wavOf(recording, skip).catch(() => recording));
+      const words = await hearSpeech(await wavOf(recording, last).catch(() => recording));
+      note(`${last.toFixed(1)} s sent, ${words ? words.split(/\s+/).length : 0} words came back`);
       if (words) {
         setProblem("");
         onWords(words);
@@ -191,6 +209,7 @@ export function Speak({
         setProblem("No words were heard");
       }
     } catch (err) {
+      note(`sending failed: ${errorText(err)}`);
       setProblem(errorText(err));
     }
     if (--sending.current === 0) {
@@ -208,11 +227,25 @@ export function Speak({
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+    } catch (err) {
+      note(`no microphone: ${errorText(err)}`);
       setProblem("The browser gave no microphone: allow it for this page, then try again");
       return;
     }
     const audio = new AudioContext();
+    audio.onstatechange = () => note(`audio ${audio.state}`);
+    // A microphone the system took away is asked for again, so the page
+    // goes on hearing without a click.
+    const track = stream.getAudioTracks()[0];
+    track.onmute = () => note("microphone muted");
+    track.onunmute = () => note("microphone heard again");
+    track.onended = () => {
+      note("microphone ended, asking again");
+      if (hush.current) {
+        hush.current();
+        listen();
+      }
+    };
     // A browser may hold a new one still until the page is used, and a
     // still one hears nothing.
     audio.resume().catch(() => undefined);
@@ -226,6 +259,7 @@ export function Speak({
     let began = 0;
     let first = 0;
     let quietSince = 0;
+    let stopped = 0;
     let over = false;
     // release gives the microphone back: the browser shows it as in use
     // until its tracks stop.
@@ -242,7 +276,7 @@ export function Speak({
       mine.onstop = () => {
         // What was said starts a little before it was first loud.
         const heard = spoke;
-        const skip = Math.max(0, (first - began - 400) / 1000);
+        const last = (stopped - first + 400) / 1000;
         if (over) {
           release();
         } else {
@@ -250,16 +284,26 @@ export function Speak({
           setState(sending.current > 0 ? "sending" : "listening");
         }
         if (heard) {
-          said(new Blob(parts, { type: mine.mimeType }), skip);
+          said(new Blob(parts, { type: mine.mimeType }), last);
         }
       };
       spoke = false;
       loudLooks = 0;
       began = Date.now();
       rec = mine;
-      mine.start();
+      try {
+        mine.start();
+      } catch (err) {
+        note(`recording did not start: ${errorText(err)}`);
+        setProblem("The microphone stopped: click the orb twice to start it again");
+      }
     };
     const look = window.setInterval(() => {
+      // A browser may put the sound to sleep, as when another program
+      // takes the sound for a moment: it is woken, or nothing is heard.
+      if (audio.state !== "running") {
+        audio.resume().catch(() => undefined);
+      }
       meter.getFloatTimeDomainData(samples);
       const now = Date.now();
       const level = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
@@ -275,6 +319,7 @@ export function Speak({
         quietSince = now;
         if (!spoke && loudLooks >= (given.current.busy ? looksToInterrupt : looksForSpeech)) {
           spoke = true;
+          note(`hearing, level ${level.toFixed(3)} over a room of ${room.toFixed(3)}`);
           setState("hearing");
         }
       } else if (!spoke && now - quietSince > quietFor) {
@@ -285,6 +330,7 @@ export function Speak({
         ? now - quietSince > quietFor || now - first > longestSaid * 1000
         : loudLooks === 0 && now - began > clipSeconds * 1000;
       if (ended && rec.state === "recording") {
+        stopped = now;
         rec.stop();
       }
     }, 100);
@@ -295,11 +341,14 @@ export function Speak({
       // A recording that has stopped already releases the microphone
       // when its end is handled.
       if (rec.state === "recording") {
+        stopped = Date.now();
         rec.stop();
       }
+      note("stopped listening");
       setState("idle");
     };
     record();
+    note("listening");
     setState("listening");
   }
 
@@ -372,7 +421,7 @@ export function Speak({
       >
         <Icon name="mic" />
       </button>
-      {problem && (
+      {problem && !orb && (
         <span className="speak-problem bad-text small" role="status">
           {problem}
         </span>

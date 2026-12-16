@@ -251,13 +251,21 @@ static NSString *const commhead = @"127.0.0.1:47880";
 
 // userContentController:didReceiveScriptMessage: does what the page asks
 // for: "island" when the agent starts to work, so the window is out of
-// its way, and "window" when the person asks for it or must answer
-// something that needs room.
+// its way, and "window" when the person asks for it. A message that
+// begins "mic: " is what the page's microphone did, kept in page.log in
+// the app's folder with its time: it says when the microphone listened,
+// heard and sent, never what was said.
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
 	if ([message.body isEqual:@"island"]) {
 		[self showIsland:nil];
 	} else if ([message.body isEqual:@"window"]) {
 		[self showWindow:nil];
+	} else if ([message.body isKindOfClass:NSString.class] && [message.body hasPrefix:@"mic: "]) {
+		FILE *log = fopen([self.home stringByAppendingPathComponent:@"page.log"].fileSystemRepresentation, "a");
+		if (log) {
+			fprintf(log, "%s %s\n", [[NSISO8601DateFormatter new] stringFromDate:NSDate.date].UTF8String, [message.body UTF8String]);
+			fclose(log);
+		}
 	}
 }
 
