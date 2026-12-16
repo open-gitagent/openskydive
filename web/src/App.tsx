@@ -16,29 +16,34 @@ import { RecordingScreen, StartRecordingScreen } from "./Recording";
 import { Recordings } from "./Recordings";
 import { Run } from "./Run";
 import { SessionScreen } from "./Session";
+import { SetupScreen } from "./Setup";
 import { Sessions } from "./Sessions";
+import { Talk } from "./Talk";
 import { Vault } from "./Vault";
 import { WorkflowScreen } from "./Workflow";
 import { useRoute } from "./route";
 import { keep, kept } from "./ui";
 import { Workflows } from "./Workflows";
 
-// sections are the sections down the left, in two groups: the work, and
-// what an admin sets up.
+// sections are the sections down the left. Talk and Setup are what a
+// person on their own computer needs; the rest, for running workflows on
+// many computers, is folded under Advanced until asked for.
 const sections = [
-  { group: "Work", route: "overview", name: "Overview", icon: "overview" },
-  { group: "Work", route: "runs", name: "Runs", icon: "runs" },
-  { group: "Work", route: "workflows", name: "Workflows", icon: "workflows" },
-  { group: "Work", route: "recordings", name: "Recordings", icon: "recordings" },
-  { group: "Work", route: "computers", name: "Computers", icon: "computers" },
-  { group: "Admin", route: "agents", name: "Agents", icon: "agents" },
-  { group: "Admin", route: "vault", name: "Vault", icon: "vault" },
-  { group: "Admin", route: "audit", name: "Audit log", icon: "audit" },
+  { group: "", route: "talk", name: "Talk", icon: "mic" },
+  { group: "", route: "setup", name: "Setup", icon: "system" },
+  { group: "Advanced", route: "overview", name: "Overview", icon: "overview" },
+  { group: "Advanced", route: "runs", name: "Runs", icon: "runs" },
+  { group: "Advanced", route: "workflows", name: "Workflows", icon: "workflows" },
+  { group: "Advanced", route: "recordings", name: "Recordings", icon: "recordings" },
+  { group: "Advanced", route: "computers", name: "Computers", icon: "computers" },
+  { group: "Advanced", route: "agents", name: "Agents", icon: "agents" },
+  { group: "Advanced", route: "vault", name: "Vault", icon: "vault" },
+  { group: "Advanced", route: "audit", name: "Audit log", icon: "audit" },
 ];
 
 // sectionOf is the section a screen belongs to: starting a recording
 // belongs with the recordings, a run started or followed with runs, and no
-// screen is the overview.
+// screen is Talk.
 function sectionOf(screen: string | undefined): string {
   switch (screen) {
     case "record":
@@ -48,7 +53,7 @@ function sectionOf(screen: string | undefined): string {
     case "sessions":
       return "runs";
     case undefined:
-      return "overview";
+      return "talk";
   }
   return screen;
 }
@@ -78,6 +83,7 @@ export function App() {
   const [foldChoice, setFoldChoice] = useState(() => kept("osd-fold"));
   const [open, setOpen] = useState(false);
   const [jumping, setJumping] = useState(false);
+  const [advanced, setAdvanced] = useState(() => kept("osd-advanced") === "shown");
 
   useEffect(() => {
     const asked = () => setNeedsToken(true);
@@ -114,6 +120,13 @@ export function App() {
   const folded = foldChoice ? foldChoice === "folded" : onRun;
   const here = sections.find((s) => s.route === section);
 
+  // showAdvanced shows or folds away the Advanced sections, kept for the
+  // next visit.
+  function showAdvanced() {
+    keep("osd-advanced", advanced ? "" : "shown");
+    setAdvanced(!advanced);
+  }
+
   // fold folds or opens the sections, kept for the next visit.
   function fold() {
     const v = folded ? "open" : "folded";
@@ -124,7 +137,7 @@ export function App() {
   return (
     <div className={`frame${folded ? " folded" : ""}${open ? " open" : ""}`}>
       <aside className="sidebar" aria-label="Sections">
-        <a className="brand" href="#/overview" aria-label="OpenSkydive, overview">
+        <a className="brand" href="#/talk" aria-label="OpenSkydive, talk">
           <span className="brand-full">
             <Logo height={15} />
           </span>
@@ -133,11 +146,15 @@ export function App() {
           </span>
         </a>
         <nav aria-label="Sections">
-          {["Work", "Admin"].map((g) => (
+          {["", "Advanced"].map((g) => (
             <div key={g}>
-              {g !== "Work" && <div className="nav-group">{g}</div>}
+              {g && (
+                <button className="nav-group nav-advanced" onClick={showAdvanced} aria-expanded={advanced}>
+                  {g} {advanced ? "▾" : "▸"}
+                </button>
+              )}
               {sections
-                .filter((s) => s.group === g)
+                .filter((s) => s.group === g && (!g || advanced || s.route === section))
                 .map((s) => (
                   <a
                     key={s.route}
@@ -196,7 +213,7 @@ export function App() {
   );
 }
 
-// screenFor is the screen a route names: the overview when it names none.
+// screenFor is the screen a route names: Talk when it names none.
 // Record, run and chat take a computer, "-" or none for the person to
 // choose, and run a workflow too: #/run/-/w_1 runs w_1 on a computer to
 // choose.
@@ -225,8 +242,12 @@ function screenFor(screen: string | undefined, id: string | undefined, sub: stri
       return id ? <WorkflowScreen id={id} /> : <Workflows />;
     case "agents":
       return <Agents />;
+    case "overview":
+      return <Overview />;
+    case "setup":
+      return <SetupScreen />;
   }
-  return <Overview />;
+  return <Talk />;
 }
 
 // TokenForm asks for the Console's access token, which this tab keeps until

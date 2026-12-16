@@ -1296,3 +1296,39 @@ export async function followSessionEvents(
     }
   }
 }
+
+// Setup is what the Setup screen shows: whether keys are entered on this
+// Console, and which model services it has a key for, by connector.
+export interface Setup {
+  enter: boolean;
+  keys: Record<string, boolean>;
+}
+
+// getSetup reads which model services the Console has a key for.
+export function getSetup(): Promise<Setup> {
+  return call<Setup>("GET", at("setup"));
+}
+
+// saveKey gives the Console the key a person entered for a connector. The
+// Console checks it with the service before it keeps it.
+export function saveKey(connector: string, key: string): Promise<Setup> {
+  return call<Setup>("PUT", at("setup", "keys", connector), { key });
+}
+
+// SystemPermissions is what a computer's system lets the agent do there:
+// read and press what is on screen, and take pictures of it.
+export interface SystemPermissions {
+  accessibility: boolean;
+  screen: boolean;
+}
+
+// getPermissions reads what a computer's system lets the agent do.
+export function getPermissions(computer: string): Promise<SystemPermissions> {
+  return call<SystemPermissions>("GET", at("computers", computer, "permissions"));
+}
+
+// askPermission has a computer's system ask the person there for a
+// permission, "accessibility" or "screen", and show where it is granted.
+export function askPermission(computer: string, name: keyof SystemPermissions): Promise<SystemPermissions> {
+  return call<SystemPermissions>("POST", at("computers", computer, "permissions", name));
+}

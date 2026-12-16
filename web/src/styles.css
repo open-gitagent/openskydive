@@ -1565,3 +1565,62 @@ fieldset.field {
 .nowrap {
   white-space: nowrap;
 }
+
+/* The Talk screen: one box in the middle of the page. */
+.talk {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin: 8vh auto 0;
+}
+
+.talk h1 {
+  font-size: 26px;
+  margin: 0;
+}
+
+.talk textarea {
+  font-size: 16px;
+}
+
+/* The Setup screen: a row for each key and permission, what it is on the
+   left and what to do about it on the right. */
+.setup {
+  max-width: 760px;
+}
+
+.setup-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.setup-row .notice {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.setup-enter {
+  display: flex;
+  gap: 8px;
+}
+
+.setup-enter input {
+  width: 280px;
+}
+
+.tag.good {
+  color: var(--good);
+}
+
+/* The old screens, folded away under Advanced. */
+.nav-advanced {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+}
