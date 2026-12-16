@@ -354,8 +354,8 @@ func heldAs(res json.RawMessage) string {
 
 // approveHeld asks a person about a call of tool the driver held as what,
 // its arguments input as the events show them, and once they approve it
-// sends it again as sent, without _outward, so the driver checks it as an
-// action on the agent's own step: expect read again, and nothing held.
+// sends it again as sent, without _outward, so nothing is held: its expect
+// read again if it gave one, and with none the approval is the check.
 func (g *Guard) approveHeld(ctx context.Context, tool string, input, sent json.RawMessage, what string) (json.RawMessage, error) {
 	question := fmt.Sprintf("Allow %s with %s? It means %s, which may send or submit.", tool, cut(string(input)), g.scrub(what))
 	if why := g.approval(ctx, question); why != "" {
@@ -366,6 +366,11 @@ func (g *Guard) approveHeld(ctx context.Context, tool string, input, sent json.R
 		return nil, fmt.Errorf("read the arguments of %s: %w", tool, err)
 	}
 	delete(args, "_outward")
+	if _, given := args["expect"]; !given {
+		// The person's approval is the check of an action with no fields
+		// to read again, which the driver would otherwise ask for.
+		delete(args, "_verify")
+	}
 	again, err := json.Marshal(args)
 	if err != nil {
 		return nil, fmt.Errorf("encode the arguments of %s: %w", tool, err)

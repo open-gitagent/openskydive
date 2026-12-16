@@ -254,6 +254,14 @@ export function Talk() {
                   ? "Click the orb or tap Fn twice, then say what to do."
                   : "Type what the agent should do. Voice needs an OpenAI key.";
 
+  // The island has room for two short lines. While the agent works: what it
+  // does now, and under it what it said or the step it just took. Once it
+  // waits: what it said last, and under it what to do next.
+  const asking = lastOf(events, "person_message")?.id ?? 0;
+  const said = lastOf(events, "message", (e) => e.id > asking)?.text ?? "";
+  const took = doing && answered && answered.id > doing.id && doing.id > asking ? `${stepWords(doing.tool ?? "", doing.input)}: done` : "";
+  const [islandTop, islandUnder] = working || asked || !said ? [now, said || took] : [said, now];
+
   // say sends what was heard, shown at once so the person sees they were
   // heard while the chat takes it.
   async function say(words: string) {
@@ -277,6 +285,10 @@ export function Talk() {
         <p className={`talk-now ${hearing}`} role="status">
           {now}
         </p>
+        <div className="island-lines">
+          <p className="island-top">{islandTop}</p>
+          {islandUnder && <p className="island-under">{islandUnder}</p>}
+        </div>
       </div>
       <Activity events={events} spoken={spoken} working={working} heard={heard} />
       {run && <Approvals id={run} events={events} />}
@@ -300,7 +312,7 @@ export function Talk() {
           </button>
         )}
         {run && (
-          <button className="quiet small" onClick={() => stopSession(run).catch((err) => setError(errorText(err)))}>
+          <button className="quiet small window-only" onClick={() => stopSession(run).catch((err) => setError(errorText(err)))}>
             End chat
           </button>
         )}
@@ -310,7 +322,7 @@ export function Talk() {
           </a>
         )}
         {onTop && !above && (
-          <button className="quiet small" onClick={float} title="Show this in a small window that stays above other programs">
+          <button className="quiet small window-only" onClick={float} title="Show this in a small window that stays above other programs">
             Keep on top
           </button>
         )}

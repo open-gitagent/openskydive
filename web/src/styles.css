@@ -1829,10 +1829,11 @@ fieldset.field {
 }
 
 /* The island: the product's own app shows the page in a small pill at
-   the bottom of the screen: the orb, what is happening now in small text
-   with the newest action under it, and End and Open on the right. To
+   the bottom of the screen: the orb, two short lines (what the agent
+   does or said, and under it what it did or what to do next), and Stop
+   and Open on the right. To
    type, the person opens the window. An approval makes the pill taller,
-   which the app is asked for, and takes the place of the newest action. */
+   which the app is asked for. */
 .island-only {
   display: none;
 }
@@ -1874,7 +1875,7 @@ fieldset.field {
 
 :root[data-island] .talk {
   grid-template-columns: 30px minmax(0, 1fr) auto;
-  grid-template-areas: "orb now controls" "orb act controls" "ask ask ask";
+  grid-template-areas: "orb now controls" "ask ask ask";
   align-items: center;
   gap: 0 10px;
   max-width: none;
@@ -1903,51 +1904,39 @@ fieldset.field {
   border-width: 1.5px;
 }
 
-:root[data-island] .talk-now {
-  grid-area: now;
-  min-height: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink);
-  text-align: left;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-:root[data-island] .talk-now.idle {
-  color: var(--ink-soft);
-}
-
-:root[data-island] .activity {
-  grid-area: act;
-  max-height: none;
-  padding: 0;
-  background: none;
-  border: 0;
-  overflow: hidden;
-}
-
-/* Only the newest line of the list fits. */
-:root[data-island] .activity-line {
+.island-lines {
   display: none;
 }
 
-:root[data-island] .activity-line:nth-last-child(2) {
-  display: flex;
-  max-width: 100%;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--ink-soft);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
+:root[data-island] .talk-now,
+:root[data-island] .activity {
+  display: none;
 }
 
-:root[data-island] .activity-line:nth-last-child(2) .activity-text {
+:root[data-island] .island-lines {
+  display: grid;
+  grid-area: now;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+:root[data-island] .island-lines p {
+  margin: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+:root[data-island] .island-top {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+:root[data-island] .island-under {
+  font-size: 11px;
+  color: var(--ink-soft);
 }
 
 :root[data-island] .talk-controls {
@@ -1969,11 +1958,6 @@ fieldset.field {
 
 :root[data-island] .talk-controls .small:hover {
   background: rgb(255 255 255 / 16%);
-}
-
-/* An approval takes the place of the newest action. */
-:root[data-island] .talk.asked .activity {
-  display: none;
 }
 
 :root[data-island] .approvals {

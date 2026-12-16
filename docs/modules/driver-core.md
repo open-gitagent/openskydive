@@ -182,8 +182,9 @@ A value the driver does not know is refused when it starts, never guessed.
   outright, `expect` or not and whatever `DRIVER_VERIFY` says. Comm Head's
   guard sets it on an agent's action that is not on the element of the
   step the agent was handed (the guard note). `_outward: "hold"` checks
-  such an action as any other, `expect` and its fields read again, and
-  only then holds it, nothing done, answering `isError` with "held,
+  such an action as any other, the fields of its `expect` read again
+  though `expect` is not required (a person approves it, seeing the
+  screen), and only then holds it, nothing done, answering `isError` with "held,
   nothing done" and `structuredContent` `{"outward": true, "held": what}`,
   what naming the action (`clicking button "Send"`): the guard sets it in
   a chat that asks first, asks a person, and sends the call again without

@@ -118,7 +118,9 @@ func (d *Driver) check(ctx context.Context, c checkArgs, what string, w *Window)
 			"Leave it to the workflow, or end your turn saying a person must do it", what)
 	}
 	k := checked{outward: what != "" && mode != VerifyOff, unjudged: what != "" && mode == VerifyOff}
-	if k.outward && len(c.Expect) == 0 && mode == VerifyRequired {
+	// A held action goes to a person, who sees the screen, so it needs no
+	// expect: an agent reading a picture cannot always name the fields.
+	if k.outward && len(c.Expect) == 0 && mode == VerifyRequired && c.Outward != outwardHeld {
 		return k, fmt.Errorf("refused, nothing done: %s may send or submit, and this computer checks such an action before it goes. "+
 			"Read the window, then call again with expect, the fields as they must be when it goes, for example "+
 			`"expect": [{"element_token": "s4:3", "value": "Ada Lovelace"}, {"name": "I agree", "role": "checkbox", "checked": true}]. `+

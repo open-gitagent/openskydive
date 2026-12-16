@@ -431,9 +431,11 @@ func TestAnActionThatMayFinishIsHeldForAPerson(t *testing.T) {
 	f := newFake()
 	c := serveFake(t, f)
 	c.read()
+	// A person approves a held action, seeing the screen, so it needs no
+	// expect: an agent reading a picture cannot always name the fields.
 	r := c.tool("click_element", map[string]any{"element_token": "s1:1", "_outward": "hold", "_verify": "required"})
-	if !r.IsError || !strings.Contains(r.text(), `"expect"`) || r.Structured["held"] != nil {
-		t.Errorf("a held click on Save with no expect answered %q %v, want expect asked for first", r.text(), r.Structured)
+	if held, _ := r.Structured["held"].(string); !r.IsError || !strings.Contains(held, `"Save"`) {
+		t.Errorf("a held click on Save with no expect answered %q %v, want it held for the person", r.text(), r.Structured)
 	}
 	wrong := []map[string]any{{"element_token": "s1:2", "value": "final"}}
 	r = c.tool("click_element", map[string]any{"element_token": "s1:1", "_outward": "hold", "_verify": "required", "expect": wrong})

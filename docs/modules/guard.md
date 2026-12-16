@@ -178,11 +178,12 @@ other, saying why.
 - **In a chat** no step is handed, and its **permission mode**
   (`Rules.PermissionMode`) says how an action that may send, submit,
   save or close goes. `ask` (the default): every agent's action goes with
-  `_outward: "hold"`; the driver checks it as any other (`expect` is
-  required, its fields read again) and holds one that may send or submit,
-  with nothing done; the guard asks the person about it, naming what the
-  driver held, and sends it again without `_outward` once they approve, so
-  it goes as an action on the agent's own step would. An action a person
+  `_outward: "hold"`; the driver checks it as any other (its `expect`
+  fields read again, though none is required, as the person approving it
+  is the check) and holds one that may send or submit, with nothing done;
+  the guard asks the person about it, naming what the driver held, and
+  sends it again without `_outward` once they approve: with its `expect`
+  read again if it gave one, and without `_verify` if not. An action a person
   is asked about first (a file dialog's, `approve:`) is not held again.
   `auto`: such an action goes as on the agent's own step, asking nobody.
   In both, an action on an element whose name holds delete, remove, erase

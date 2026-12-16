@@ -576,8 +576,9 @@ func newChatRig(t *testing.T, mode string) *rig {
 // each of the agent's actions goes with _outward "hold"; one the driver
 // holds as one that may send (a Send button, Enter in the message box, the
 // save menu item, a close) is asked about once, naming what the driver
-// held, and once approved goes again as an action on the agent's own step
-// would, without _outward and with _verify "required"; one a person
+// held, and once approved goes again without _outward, with _verify
+// "required" when it gives expect and none when the approval is the only
+// check; one a person
 // refuses goes no further. An action the driver does not hold asks
 // nothing, a delete goes with _outward "refuse", and a batch is never
 // asked about, its held step coming back as the driver said it. An action
@@ -600,7 +601,13 @@ func TestAChatThatAsksHoldsWhatMaySendForAPerson(t *testing.T) {
 		var first map[string]any
 		json.Unmarshal(r.driver.calls[calls].args, &first)
 		again := r.sent(t)
-		if len(r.driver.calls) != calls+2 || first["_outward"] != "hold" || again["_outward"] != nil || again["_verify"] != "required" {
+		// Fields the agent expects are still read again; with none, the
+		// person's approval is the check, and the driver asks for no expect.
+		verify := any(nil)
+		if strings.Contains(c.args, "expect") {
+			verify = "required"
+		}
+		if len(r.driver.calls) != calls+2 || first["_outward"] != "hold" || again["_outward"] != nil || again["_verify"] != verify {
 			t.Errorf("%s %s: the driver was sent %d calls, first %v, then %v", c.tool, c.args, len(r.driver.calls)-calls, first, again)
 		}
 	}
