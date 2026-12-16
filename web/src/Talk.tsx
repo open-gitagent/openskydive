@@ -1,24 +1,73 @@
-// The Talk screen, where the page opens: one box to say what the agent
-// should do on this computer, which starts a chat and shows it.
+// The Talk screen, where the page opens: an orb to speak to, a line to
+// type on, and what the agent says and does, all on one screen.
 
-import { useEffect, useState, type FormEvent } from "react";
-import { checkHealth, getSetup, listComputers, startChat, type Agent, type Computer, type Setup } from "./api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  checkHealth,
+  ConsoleError,
+  getSetup,
+  listComputers,
+  startChat,
+  steerSession,
+  stopSession,
+  type Agent,
+  type Computer,
+  type SessionEvent,
+  type Setup,
+  type Steer,
+} from "./api";
+import { toolTitle } from "./Chat";
+import { chatListens, chatWaits, useRun } from "./follow";
 import { go } from "./route";
+import { Approvals } from "./Session";
 import { fitAgent, usualAgent } from "./Setup";
+import { Speak } from "./Speak";
 import { errorText, whyNoAgent } from "./ui";
 
-// Talk starts a chat on the first computer, which on a person's own
-// computer is this one, with the agent the keys can run: the live agent
-// when there is one, which hears speech and watches the screen. A Console
-// with no key yet shows the Setup screen first. A chat already going is
-// opened, not started twice.
+// spoken is what a chat shows in place of the words of a clip, until the
+// words heard in it follow.
+const spoken = "Spoke to the agent.";
+
+// lastOf is the newest of events that is of kind and that keep takes.
+function lastOf(events: SessionEvent[], kind: string, keep: (e: SessionEvent) => boolean = () => true): SessionEvent | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i].kind === kind && keep(events[i])) {
+      return events[i];
+    }
+  }
+  return undefined;
+}
+
+// onTop is the browser's way to keep a small window above every other
+// program's, which only some browsers have.
+const onTop = (window as { documentPictureInPicture?: { requestWindow(size: { width: number; height: number }): Promise<Window> } })
+  .documentPictureInPicture;
+
+// Talk is one chat with the agent on the first computer, which on a
+// person's own computer is this one. The chat starts with the first thing
+// said or typed, with the agent the keys can run: the live agent when
+// there is one, which hears speech and watches the screen. What is said
+// while it works changes its task. A Console with no key yet shows the
+// Setup screen first, and a chat already going is taken up, not started
+// twice.
+//
+// Keep on top moves the screen into a small window that stays above the
+// other programs, so the agent is spoken to and seen while it works in
+// them.
 export function Talk() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [computers, setComputers] = useState<Computer[] | null>(null);
   const [agents, setAgents] = useState<Agent[] | null>(null);
-  const [task, setTask] = useState("");
-  const [starting, setStarting] = useState(false);
+  const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [run, setRun] = useState("");
+  const [above, setAbove] = useState<Window | null>(null);
+  // The chat's id as soon as it is known, and its start while under way,
+  // so two things said together start one chat.
+  const chat = useRef("");
+  const starting = useRef<Promise<string> | null>(null);
+  const { session, events } = useRun(run, setError);
 
   useEffect(() => {
     const failed = (err: unknown) => setError(errorText(err));
@@ -40,8 +89,26 @@ export function Talk() {
         }
         return listComputers();
       })
-      .then(setComputers, failed);
+      .then((all) => {
+        setComputers(all);
+        if (all[0]?.in_use?.chat) {
+          chat.current = all[0].in_use.id;
+          setRun(all[0].in_use.id);
+        }
+      }, failed);
   }, []);
+
+  // A chat that ended is left: the next thing said starts a new one.
+  const ended = session?.id === run && !!session.ended_at;
+  useEffect(() => {
+    if (ended) {
+      chat.current = "";
+      setRun("");
+    }
+  }, [ended]);
+
+  // The window kept on top goes when this screen does.
+  useEffect(() => () => above?.close(), [above]);
 
   if (!setup || !computers || !agents) {
     return <p className="notice">{error || "Getting ready…"}</p>;
@@ -55,55 +122,160 @@ export function Talk() {
       ? "No agent is added yet: add one under Advanced, Agents."
       : whyNoAgent(computer, agents);
 
-  // start starts the chat with what was typed, or with nothing to speak
-  // to it at once, then shows it.
-  async function start(e: FormEvent) {
-    e.preventDefault();
-    setStarting(true);
+  // begun gives the id of the chat to speak to, starting one when none
+  // runs.
+  function begun(): Promise<string> {
+    if (chat.current) {
+      return Promise.resolve(chat.current);
+    }
+    starting.current ??= startChat(computer.id, agent.id, "", "ask", live)
+      .then((s) => {
+        chat.current = s.id;
+        setRun(s.id);
+        return s.id;
+      })
+      .finally(() => {
+        starting.current = null;
+      });
+    return starting.current;
+  }
+
+  // tell gives the agent words or a clip. An agent still being set up
+  // refuses a message, so it is given again for some seconds.
+  async function tell(st: Steer): Promise<boolean> {
     setError("");
     try {
-      const s = await startChat(computer.id, agent.id, task.trim(), "ask", live);
-      go(`/runs/${encodeURIComponent(s.id)}`);
+      const id = await begun();
+      for (let tries = 0; ; tries++) {
+        try {
+          await steerSession(id, st);
+          return true;
+        } catch (err) {
+          if (!(err instanceof ConsoleError && err.status === 409) || tries >= 20) {
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 500));
+        }
+      }
     } catch (err) {
       setError(errorText(err));
-      setStarting(false);
+      return false;
     }
   }
 
-  return (
-    <form className="talk" onSubmit={start}>
-      <h1>What should I do on this computer?</h1>
-      <p className="quiet">
-        {live
-          ? "Type it, or start and speak: tap Fn twice to talk, and once more to send. Say something new at any time to change the task."
-          : "Type it, then tell the agent more while it works. Voice needs an OpenAI key."}
-      </p>
-      <textarea
-        rows={3}
-        value={task}
-        onChange={(e) => setTask(e.target.value)}
-        placeholder="Open Slack and tell the team I am running ten minutes late."
-        maxLength={2000}
-        autoFocus
+  // send gives the agent what was typed.
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const words = text.trim();
+    if (words && (await tell({ action: "message", text: words }))) {
+      setText("");
+    }
+  }
+
+  // float moves the screen into a small window kept on top, with the
+  // page's styles; closing that window brings it back.
+  async function float() {
+    if (!onTop) {
+      return;
+    }
+    const w = await onTop.requestWindow({ width: 420, height: 300 });
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach((s) => w.document.head.append(s.cloneNode(true)));
+    w.document.documentElement.dataset.theme = document.documentElement.dataset.theme ?? "";
+    w.document.title = "OpenSkydive";
+    w.addEventListener("pagehide", () => setAbove(null));
+    setAbove(w);
+  }
+
+  const listens = chatListens(events);
+  const working = !!run && !ended && listens && !chatWaits(events);
+  const said = lastOf(events, "person_message", (e) => e.text !== spoken);
+  const answer = lastOf(events, "message");
+  const stopped = events.at(-1)?.kind === "agent_waiting" ? lastOf(events.slice(-4), "task_stopped") : undefined;
+  const doing = lastOf(events, "tool_call");
+  const status = blocked
+    ? ""
+    : run && !listens
+      ? "Starting the agent…"
+      : working
+        ? doing && (!answer || doing.id > answer.id)
+          ? `${toolTitle(doing.tool ?? "")}…`
+          : "Working… say something new to change the task."
+        : live
+          ? "Click the orb or tap Fn twice, then say what to do. It acts when you pause."
+          : "Type what the agent should do. Voice needs an OpenAI key.";
+
+  const screen = (
+    <div className={above ? "talk on-top" : "talk"}>
+      <Speak
+        orb
+        busy={working}
+        disabled={!!blocked}
+        onWords={(words) => setText((had) => (had ? `${had} ${words}` : words))}
+        onClip={live ? (clip) => tell({ action: "message", clip }) : undefined}
       />
-      {computer?.in_use?.chat ? (
-        <div className="actions">
-          <a href={`#/runs/${encodeURIComponent(computer.in_use.id)}`}>Open the chat in progress</a>
-        </div>
-      ) : (
-        <div className="actions">
-          <button type="submit" className="primary" disabled={starting || !!blocked || !!computer?.in_use}>
-            {starting ? "Starting…" : task.trim() ? "Start" : live ? "Start and speak" : "Start"}
+      <p className="talk-status quiet" role="status">
+        {status}
+      </p>
+      {said && <p className="talk-said quiet small">You: {said.text}</p>}
+      {answer && (!said || answer.id > said.id) && <p className="talk-answer">{answer.text}</p>}
+      {stopped && <p className="quiet small">Stopped: {stopped.text || "the task was stopped"}.</p>}
+      {run && <Approvals id={run} events={events} />}
+      <form className="talk-type" onSubmit={send}>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Or type it: open Slack and say I am running ten minutes late"
+          maxLength={2000}
+          disabled={!!blocked}
+          autoFocus
+        />
+        <button type="submit" className="primary small" disabled={!!blocked || !text.trim()}>
+          Send
+        </button>
+      </form>
+      <div className="actions talk-controls">
+        {working && (
+          <button className="small" onClick={() => tell({ action: "stop_task" })}>
+            Stop
           </button>
-        </div>
-      )}
+        )}
+        {run && (
+          <button className="quiet small" onClick={() => stopSession(run).catch((err) => setError(errorText(err)))}>
+            End chat
+          </button>
+        )}
+        {run && !above && (
+          <a className="small" href={`#/runs/${encodeURIComponent(run)}`}>
+            Details
+          </a>
+        )}
+        {onTop && !above && (
+          <button className="quiet small" onClick={float} title="Show this in a small window that stays above other programs">
+            Keep on top
+          </button>
+        )}
+      </div>
       {blocked && <p className="notice">{blocked}</p>}
       {error && <p className="notice bad">{error}</p>}
-      <p className="quiet small">
+    </div>
+  );
+
+  if (above) {
+    return (
+      <>
+        <p className="notice">Shown in the small window on top. Close that window to bring it back here.</p>
+        {createPortal(screen, above.document.body)}
+      </>
+    );
+  }
+  return (
+    <>
+      {screen}
+      <p className="talk-foot quiet small">
         {agent && `${agent.name} runs on ${agent.model.replace(":", ", ")}. `}
         It asks before it sends, submits, saves or closes, and never deletes. <a href="#/setup">Setup</a> holds your key and the
         permissions.
       </p>
-    </form>
+    </>
   );
 }

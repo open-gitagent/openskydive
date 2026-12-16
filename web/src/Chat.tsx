@@ -212,7 +212,7 @@ function transcript(events: SessionEvent[]): Line[] {
 }
 
 // toolTitle is a tool's name as words, such as "Click element".
-function toolTitle(tool: string): string {
+export function toolTitle(tool: string): string {
   const words = tool.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

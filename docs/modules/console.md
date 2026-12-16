@@ -167,12 +167,19 @@ is 3.4:1. The font file, its licence beside it, is
 served from `web/public/fonts` and loaded first, so the page asks nothing
 of another site and does not redraw in another face.
 
-- **Talk** (`#/talk`, the first screen): one box, "What should I do on
-  this computer?". Start starts a chat on the first computer with the
-  agent named `operator`, asking before it sends or saves, and shows the
-  chat; with nothing typed it starts for the person to speak. A chat
-  already going on the computer is opened, not started twice. A Console
-  with a key file and no key shows Setup first. The computer's health is
+- **Talk** (`#/talk`, the first screen): an orb, a line to type on, and
+  what the agent says and does, on one screen. The orb is the microphone:
+  a click, or the talk key, starts listening; it breathes while it
+  listens and turns its ring while the agent works. The first thing said
+  or typed starts a chat on the first computer with the agent named
+  `operator`, asking before it sends or saves; what is said later goes to
+  that chat and changes the task. Under the orb are the person's last
+  words, the agent's last words or its action under way, any approval it
+  asks for, Stop, End chat and Details, which opens the chat's full
+  screen. A chat already going on the computer is taken up, and one that
+  ended is left. Keep on top moves the screen into a small window that
+  stays above other programs, where the browser has one. A Console with
+  a key file and no key shows Setup first. The computer's health is
   checked as the screen opens.
 - **Setup** (`#/setup`): the key for OpenAI or Claude, each checked and
   saved (`PUT /api/setup/keys/{id}`), saying plainly that voice needs an

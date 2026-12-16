@@ -76,15 +76,23 @@ function beep(pitch: number) {
 // are read from it only when onClip does not take it. Ctrl+Shift+Space
 // does what the click does, from anywhere on the page, so a task is said
 // without the mouse; and the computer's talk key, tapped twice, starts
-// listening from any program, until its next press stops it. It shows nothing in a browser that cannot record.
+// listening from any program, until its next press stops it. It shows
+// nothing in a browser that cannot record.
+//
+// With orb it is drawn as the Talk screen's orb, a large round button
+// that shows listening, or the agent working (busy), by how it moves.
 export function Speak({
   disabled,
   onWords,
   onClip,
+  orb,
+  busy,
 }: {
   disabled: boolean;
   onWords: (words: string) => void;
   onClip?: (clip: string) => Promise<boolean>;
+  orb?: boolean;
+  busy?: boolean;
 }) {
   const [state, setState] = useState<"idle" | "listening">("idle");
   const [problem, setProblem] = useState("");
@@ -138,6 +146,9 @@ export function Speak({
       return;
     }
     const audio = new AudioContext();
+    // A browser may hold a new one still until the page is used, and a
+    // still one hears nothing.
+    audio.resume().catch(() => undefined);
     const meter = audio.createAnalyser();
     audio.createMediaStreamSource(stream).connect(meter);
     const samples = new Float32Array(meter.fftSize);
@@ -262,7 +273,7 @@ export function Speak({
     <>
       <button
         type="button"
-        className={state === "listening" ? "small primary" : "small quiet"}
+        className={orb ? `orb ${state === "listening" ? "listening" : busy ? "working" : ""}` : state === "listening" ? "small primary" : "small quiet"}
         onClick={toggle}
         disabled={disabled}
         aria-pressed={state === "listening"}

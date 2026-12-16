@@ -584,7 +584,7 @@ function waitingApprovals(events: SessionEvent[]): { id: string; text: string }[
 // for: the question, and Approve or Refuse, sent to its computer. An answer
 // sent shows as on its way until the run says it was taken; one that
 // could not be sent shows why, and can be sent again.
-function Approvals({ id, events }: { id: string; events: SessionEvent[] }) {
+export function Approvals({ id, events }: { id: string; events: SessionEvent[] }) {
   const { busy, error, act } = useAction();
   const [sent, setSent] = useState<Set<string>>(new Set());
   const waiting = waitingApprovals(events);

@@ -1569,18 +1569,117 @@ fieldset.field {
 /* The Talk screen: one box in the middle of the page. */
 .talk {
   display: grid;
-  gap: 14px;
-  max-width: 640px;
-  margin: 8vh auto 0;
+  justify-items: center;
+  gap: 12px;
+  max-width: 560px;
+  margin: 7vh auto 0;
+  text-align: center;
 }
 
-.talk h1 {
-  font-size: 26px;
+/* In the small window kept on top there is no room to spare. */
+.talk.on-top {
+  margin: 0;
+  padding: 12px;
+  gap: 8px;
+}
+
+.talk.on-top .orb {
+  width: 64px;
+  height: 64px;
+}
+
+/* The orb is the microphone: still when idle, breathing while it listens,
+   and turning its ring while the agent works. */
+.orb {
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ffb199, var(--orange) 55%, #b32d0c);
+  box-shadow: 0 6px 24px rgb(254 75 30 / 0.35);
+  color: var(--white);
+  cursor: pointer;
+}
+
+.orb svg {
+  width: 30%;
+  height: 30%;
+}
+
+.orb:disabled {
+  filter: grayscale(1);
+  cursor: default;
+}
+
+.orb.listening {
+  animation: orb-breathe 1.2s ease-in-out infinite;
+}
+
+.orb.working {
+  outline: 3px dashed var(--orange);
+  outline-offset: 6px;
+  animation: orb-turn 6s linear infinite;
+}
+
+@keyframes orb-breathe {
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 6px 40px rgb(254 75 30 / 0.6);
+  }
+}
+
+@keyframes orb-turn {
+  to {
+    outline-offset: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb.listening,
+  .orb.working {
+    animation: none;
+  }
+}
+
+.talk-status {
+  margin: 4px 0 0;
+  min-height: 1.4em;
+}
+
+.talk-said,
+.talk-answer {
   margin: 0;
 }
 
-.talk textarea {
-  font-size: 16px;
+.talk-answer {
+  font-size: 17px;
+}
+
+.talk-type {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.talk-type input {
+  flex: 1;
+  font-size: 15px;
+}
+
+.talk-controls {
+  justify-content: center;
+}
+
+.talk .approvals {
+  width: 100%;
+  text-align: left;
+}
+
+.talk-foot {
+  max-width: 560px;
+  margin: 28px auto 0;
+  text-align: center;
 }
 
 /* The Setup screen: a row for each key and permission, what it is on the
