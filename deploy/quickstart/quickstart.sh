@@ -48,7 +48,10 @@ post() {
 printf '{"name":"this computer","address":"https://%s","access_token":"%s","cert_sha256":"%s"}' "$commhead" "$token" "$fingerprint" |
 	post /api/computers || { echo "the Console did not take this computer: see $home/console.log" >&2; exit 1; }
 
-if command -v python3 >/dev/null; then
+# A packaged copy holds the agent ready to send, so it needs no python.
+if [ -f "$root/agents/operator.json" ]; then
+	post /api/agents <"$root/agents/operator.json"
+elif command -v python3 >/dev/null; then
 	python3 - "$root/agents/operator" <<'PY' | post /api/agents
 import json, pathlib, sys
 folder = pathlib.Path(sys.argv[1])

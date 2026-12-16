@@ -11,7 +11,7 @@ STATICCHECK := $(or $(shell command -v staticcheck),$(shell go env GOPATH)/bin/s
 # that uses cgo cannot be checked this way; CI checks it on a Mac.
 CROSS := windows/amd64 windows/arm64 linux/amd64
 
-.PHONY: build fmt lint test web check quickstart db desktop-linux gitagent release package-test-linux console-image-test
+.PHONY: build fmt lint test web check quickstart dmg db desktop-linux gitagent release package-test-linux console-image-test
 
 build: ## compile every package; the programs in cmd/ into bin/, stamped
 	go build ./...
@@ -78,6 +78,9 @@ RELEASE_TARGETS ?= windows/amd64 windows/arm64 darwin/arm64 darwin/amd64 linux/a
 
 release: ## the computers' packages for RELEASE_TARGETS, into dist/
 	sh deploy/release/release.sh $(VERSION) $(RELEASE_TARGETS)
+
+dmg: web ## OpenSkydive.app and its .dmg for this Mac's processor, into dist/
+	sh deploy/release/macos-app.sh $(VERSION)
 
 package-test-linux: ## this machine's processor's Linux package installed, started and removed on an X desktop in Docker
 	sh deploy/release/release.sh $(VERSION) linux/$$(go env GOARCH)
