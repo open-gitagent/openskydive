@@ -21,10 +21,11 @@ var oldNames = []string{"lyzr-desktop-agent", "lyzrdesktopagent", "lyzr desktop 
 
 // connectorPlaces are the files, and the folders by their ending "/",
 // that may name Lyzr: its connector, the settings that give the connector
-// its key and address, and the notes that say so. Anywhere else the
-// product names no one model service.
+// its key and address, the notes that say so, and the README and its logo,
+// which carries Lyzr's signature. Anywhere else the product names no one model
+// service.
 var connectorPlaces = []string{
-	"internal/model/", "internal/arch/", "cmd/console/", "cmd/commhead/", "deploy/console/",
+	"internal/model/", "internal/arch/", "cmd/console/", "cmd/commhead/", "deploy/console/", "README.md", "docs/media/openskydive-logo.svg",
 	"internal/console/models.go", "internal/console/models_test.go", "internal/console/server.go",
 	"GLOSSARY.md", "docs/architecture.md", "docs/modules/model.md", "docs/modules/console.md", "docs/modules/commhead.md",
 	"docs/modules/gitagent.md", "docs/adr/0008-instructions-come-from-the-definition.md",

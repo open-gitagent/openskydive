@@ -1,9 +1,11 @@
 <div align="center">
 
-# OpenSkydive
+<img src="docs/media/openskydive-logo.svg" alt="OpenSkydive by Lyzr" width="420">
 
 **Talk to your computer, and it does the work. On your machine, with your
 keys, under your rules.**
+
+[Home page](https://openskydive.fly/)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platforms: macOS, Windows, Linux (early)](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%28early%29-lightgrey.svg)
