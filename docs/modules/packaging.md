@@ -136,7 +136,11 @@ computer.
   keyboard from the program the agent works in. The page asks for it by
   the message `osd` (`island`, `window`), and stays there when the agent asks the person to
   approve something: the question and its two buttons take the place of
-  the list in the island. What the page's microphone did (listening,
+  the list in the island. A click on the island leaves the keyboard with
+  it, which the driver takes for the agent's window not being in front:
+  the page sends `yield` as each of the agent's steps begins and the app
+  gives the keyboard back, by taking the island off the screen and
+  putting it back. What the page's microphone did (listening,
   hearing, how long a thing said was and how many words came back, never
   the words) the page tells the app in messages that begin `mic: `, which
   the app keeps with their time in `page.log` in its folder, so a

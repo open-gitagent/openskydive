@@ -17,7 +17,8 @@ import (
 )
 
 // pretendSpeech answers a clip sent with the key k with what was said in
-// it, taken to be the clip's own bytes, and 401 to any other key.
+// it, taken to be the clip's own bytes, with the language it was told in
+// brackets after them, and 401 to any other key.
 func pretendSpeech(t *testing.T, k string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +33,11 @@ func pretendSpeech(t *testing.T, k string) *httptest.Server {
 			return
 		}
 		b, _ := io.ReadAll(f)
-		json.NewEncoder(w).Encode(map[string]string{"text": string(b)})
+		text := string(b)
+		if told := r.FormValue("language"); told != "" {
+			text += " (" + told + ")"
+		}
+		json.NewEncoder(w).Encode(map[string]string{"text": text})
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -54,6 +59,8 @@ func TestASpokenClipIsTurnedIntoText(t *testing.T) {
 		want   string
 	}{
 		{"a clip", speech.New(sp.URL, "sp-k3y"), clip, http.StatusOK, `{"text":"stop there"}`},
+		{"a clip with the person's language", speech.New(sp.URL, "sp-k3y"), `{"kind":"audio/wav","clip":"c3RvcCB0aGVyZQ==","language":"en-IN"}`, http.StatusOK, `{"text":"stop there (en)"}`},
+		{"a clip with no language a service takes", speech.New(sp.URL, "sp-k3y"), `{"kind":"audio/wav","clip":"c3RvcCB0aGVyZQ==","language":"x1; y"}`, http.StatusOK, `{"text":"stop there"}`},
 		{"a clip that is no sound", speech.New(sp.URL, "sp-k3y"), `{"kind":"text/plain","clip":"c3RvcCB0aGVyZQ=="}`, http.StatusBadRequest, "not a sound the speech service reads"},
 		{"no clip", speech.New(sp.URL, "sp-k3y"), `{"kind":"audio/webm","clip":""}`, http.StatusBadRequest, "the clip is empty"},
 		{"a key the service refuses", speech.New(sp.URL, "old-k3y"), clip, http.StatusBadGateway, "the answer was 401 Unauthorized: Incorrect API key provided"},

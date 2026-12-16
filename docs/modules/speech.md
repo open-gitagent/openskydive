@@ -25,7 +25,10 @@ log see no difference.
   `audio/webm;codecs=opus`. The service tells a clip's format by its file's
   name, so the clip is sent as `clip.webm`, `clip.mp4`, `clip.ogg` or
   `clip.wav`; any other kind is `ErrKind` and nothing is sent. The words
-  come back trimmed; a clip in which nothing is said gives `""`.
+  come back trimmed; a clip in which nothing is said gives `""`. A
+  language, as its two or three letters (`"en"`), is told to the service
+  when given: untold, it wrote English spoken with an accent as another
+  language's words.
 - The model is `gpt-4o-mini-transcribe`, the service's quick one: a spoken
   sentence takes about a second.
 - Errors say the service's status and the first line of its reason, at
@@ -36,7 +39,8 @@ log see no difference.
   Console's route gives up after 30 seconds.
 
 **The Console**: `POST /api/speech` takes `{"kind": "audio/webm", "clip":
-"<base64>"}` and answers `{"text": "..."}`. `400` for a clip that is empty
+"<base64>"}`, and with it `"language"`, the language the page's browser
+is set to (`"en-IN"`, of which the service is told `en`), and answers `{"text": "..."}`. `400` for a clip that is empty
 or no sound the service reads, `413` over 8 MiB, `502` with the service's
 reason when it refuses, `503` when the Console has no OpenAI key. Its
 setting:

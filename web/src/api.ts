@@ -905,9 +905,10 @@ export function listModels(): Promise<Offered[]> {
 
 // hearSpeech turns a clip a person spoke into its words, through the
 // Console's speech service; "" when nothing was said. The clip goes inside
-// JSON, in base64, as every change the Console takes is JSON.
+// JSON, in base64, as every change the Console takes is JSON. With it goes
+// the language this browser is set to, which the person is taken to speak.
 export async function hearSpeech(clip: Blob): Promise<string> {
-  const { text } = await call<{ text: string }>("POST", at("speech"), { kind: clip.type, clip: await base64Of(clip) });
+  const { text } = await call<{ text: string }>("POST", at("speech"), { kind: clip.type, clip: await base64Of(clip), language: navigator.language });
   return text;
 }
 

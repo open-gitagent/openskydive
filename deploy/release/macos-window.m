@@ -223,6 +223,7 @@ static NSString *const commhead = @"127.0.0.1:47880";
 // and shows goes on without a break.
 - (void)showIsland:(id)sender {
 	if (self.island.visible) {
+		[self giveUpKeyboard];
 		return;
 	}
 	[self put:self.page in:self.island.contentView];
@@ -232,6 +233,23 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	// The app gives up the front: macOS lets no other program bring a
 	// window forward past the app in front, so while this app held it
 	// the agent could not bring forward the window it works in.
+	[NSApp deactivate];
+}
+
+// giveUpKeyboard hands the keyboard back to the program the agent works
+// in. A click on the island, on its orb or on Approve, makes the island
+// the window that takes keys, and the system then says this app holds the
+// keyboard: the driver, which waits until the agent's window holds it,
+// waited five seconds at every step and gave up. Taking the island off
+// the screen and putting it back lets go of the keys.
+- (void)giveUpKeyboard {
+	if (!self.island.visible) {
+		return;
+	}
+	if (self.island.keyWindow) {
+		[self.island orderOut:nil];
+		[self.island orderFrontRegardless];
+	}
 	[NSApp deactivate];
 }
 
@@ -251,7 +269,9 @@ static NSString *const commhead = @"127.0.0.1:47880";
 
 // userContentController:didReceiveScriptMessage: does what the page asks
 // for: "island" when the agent starts to work, so the window is out of
-// its way, and "window" when the person asks for it. A message that
+// its way, "window" when the person asks for it, and "yield" as each of
+// the agent's steps begins, so the island does not hold the keyboard the
+// step needs. A message that
 // begins "mic: " is what the page's microphone did, kept in page.log in
 // the app's folder with its time: it says when the microphone listened,
 // heard and sent, never what was said.
@@ -260,6 +280,8 @@ static NSString *const commhead = @"127.0.0.1:47880";
 		[self showIsland:nil];
 	} else if ([message.body isEqual:@"window"]) {
 		[self showWindow:nil];
+	} else if ([message.body isEqual:@"yield"]) {
+		[self giveUpKeyboard];
 	} else if ([message.body isKindOfClass:NSString.class] && [message.body hasPrefix:@"mic: "]) {
 		FILE *log = fopen([self.home stringByAppendingPathComponent:@"page.log"].fileSystemRepresentation, "a");
 		if (log) {

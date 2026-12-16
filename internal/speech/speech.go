@@ -64,7 +64,11 @@ func New(address, key string) *Client {
 // Text returns the words spoken in clip, a recording of the media type
 // kind, such as "audio/webm" or, as a browser names what it recorded,
 // "audio/webm;codecs=opus". A clip in which nothing is said gives "".
-func (c *Client) Text(ctx context.Context, clip []byte, kind string) (string, error) {
+//
+// language is the language spoken, as its two or three letters ("en"), or
+// "" for the service to tell. Told the language, the service does not
+// write English spoken with an accent as another language's words.
+func (c *Client) Text(ctx context.Context, clip []byte, kind, language string) (string, error) {
 	base, _, err := mime.ParseMediaType(kind)
 	file, ok := files[base]
 	if err != nil || !ok {
@@ -73,6 +77,9 @@ func (c *Client) Text(ctx context.Context, clip []byte, kind string) (string, er
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	form.WriteField("model", model)
+	if language != "" {
+		form.WriteField("language", language)
+	}
 	part, _ := form.CreateFormFile("file", file)
 	part.Write(clip)
 	form.Close()

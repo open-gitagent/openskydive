@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/open-gitagent/openskydive/internal/speech"
@@ -40,7 +41,8 @@ const (
 // the Console has no speech key.
 //
 // The clip comes inside JSON, {"kind": "audio/webm", "clip": "<base64>"},
-// not as a body of sound: every change the Console takes is JSON, which
+// with "language" when the page knows what the person speaks, not as a
+// body of sound: every change the Console takes is JSON, which
 // another site's page cannot send it. Neither the clip nor its words are
 // kept or logged.
 func hearSpeech(m *heldModels) routeFunc {
@@ -50,8 +52,9 @@ func hearSpeech(m *heldModels) routeFunc {
 			return errNoSpeech
 		}
 		var req struct {
-			Kind string `json:"kind"`
-			Clip []byte `json:"clip"`
+			Kind     string `json:"kind"`
+			Clip     []byte `json:"clip"`
+			Language string `json:"language"`
 		}
 		if err := readBodyUpTo(w, r, &req, maxClip); err != nil {
 			return err
@@ -61,7 +64,7 @@ func hearSpeech(m *heldModels) routeFunc {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), speechLimit)
 		defer cancel()
-		text, err := sp.Text(ctx, req.Clip, req.Kind)
+		text, err := sp.Text(ctx, req.Clip, req.Kind, spoken(req.Language))
 		switch {
 		case errors.Is(err, speech.ErrKind):
 			return &badRequest{err}
@@ -71,4 +74,16 @@ func hearSpeech(m *heldModels) routeFunc {
 		answer(w, http.StatusOK, map[string]string{"text": text})
 		return nil
 	}
+}
+
+// spoken is the language the speech service is told, from what a browser
+// names its person's language: "en" from "en-IN". Anything that is not
+// two or three letters gives "", and the service tells the language
+// itself.
+func spoken(tag string) string {
+	code, _, _ := strings.Cut(strings.ToLower(tag), "-")
+	if len(code) < 2 || len(code) > 3 || strings.ContainsFunc(code, func(r rune) bool { return r < 'a' || r > 'z' }) {
+		return ""
+	}
+	return code
 }
