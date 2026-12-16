@@ -58,6 +58,13 @@ asks you before it sends, and keeps your secrets away from the model.
 - **Any model.** Connectors for OpenAI, Anthropic and Lyzr, plus any
   OpenAI-compatible endpoint. A definition names its model as
   `connector:name`, such as `openai:gpt-5.5`.
+- **Runs on gitagent.** Agents run on
+  [gitagent](https://github.com/open-gitagent/gitagent), the open,
+  git-native agent harness. An agent is a folder of plain files
+  (`agent.yaml`, `RULES.md`, `SOUL.md`) in the
+  [OpenGAP](https://github.com/open-gitagent/opengap) format, so you can
+  version, review and share it like code. Talk uses a lighter loop built
+  into OpenSkydive, so spoken instructions are acted on quickly.
 - **An MCP server.** The desktop driver is a standalone MCP server
   (`desktop-driver mcp`) that any MCP client can use to read and act on
   the desktop.
