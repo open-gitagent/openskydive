@@ -632,3 +632,59 @@ func TestWordsSaidWhileTheModelThinksReachItAtOnce(t *testing.T) {
 		t.Errorf("the words did not reach the model, or the old step was made (%q):\n%s", r.driver.filled, next)
 	}
 }
+
+// TestAWatchingChatThinksOnlyWhenAskedTo checks that the model of a chat
+// that watches the screen answers without thinking first, as a person
+// waits on each step, unless the chat asks it to think: then it is asked
+// as the model usually is, slower and more careful.
+func TestAWatchingChatThinksOnlyWhenAskedTo(t *testing.T) {
+	for _, think := range []bool{false, true} {
+		lz := &pretendModel{script: []modelReply{{Say: "RESULT {\"status\": \"done\"}"}}}
+		srv := httptest.NewServer(lz)
+		defer srv.Close()
+		g, err := guard.New(&signInDriver{}, guard.Rules{}, nil, func(e protocol.Event) (protocol.Event, error) { return e, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		setup := agentSetup{addresses: map[string]string{"openai": srv.URL}, lg: discard, idle: 100 * time.Millisecond,
+			tools: func(context.Context) ([]Tool, error) { return []Tool{{Name: "read_screen"}}, nil }}
+		s := protocol.Session{ID: "s1", Think: think, Watch: true,
+			Agent: protocol.Agent{Model: "openai:gpt-5.5", Harness: protocol.HarnessOwn, Files: map[string]string{
+				"agent.yaml": "name: operator\nversion: 0.1.0\ndescription: Works apps.\n", "SOUL.md": "Work carefully.\n"}}}
+		look := func(context.Context) (model.Image, error) {
+			return model.Image{MediaType: "image/jpeg", Data: "frame"}, nil
+		}
+		a, why, _ := setup.agentFor(context.Background(), s, "model-k3y", "", g, func() []string { return nil }, func() bool { return false }, nil, nil, nil, look, nil)
+		if a == nil {
+			t.Fatalf("no agent: %s", why)
+		}
+		if _, err := a.Take(context.Background(), runner.Task{Row: 1, Step: "pin", Text: "Step pin: Type the PIN."}); err != nil {
+			t.Fatal(err)
+		}
+		if effort := lz.asked[0]["reasoning_effort"]; (effort == "none") == think {
+			t.Errorf("a chat that asks to think: %v, was asked with reasoning_effort %v", think, effort)
+		}
+	}
+}
+
+// TestAChatsActionsCarryAReasonAPersonReads checks that in a chat each
+// tool is offered with why, a few words a person reads, and that the
+// reason the model gives goes with its action into the events, where the
+// person sees it beside the action and in an approval.
+func TestAChatsActionsCarryAReasonAPersonReads(t *testing.T) {
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"a","why":"to type the name"}`},
+		{Say: "Done."},
+	})
+	r.agent.Chat(context.Background(), "Type a.", func(context.Context) ([]string, error) {
+		return nil, errors.New("the person said nothing more")
+	})
+	if tools, _ := json.Marshal(r.lz.asked[0]["tools"]); strings.Count(string(tools), `"why"`) != 2 {
+		t.Errorf("the tools were not each offered with why:\n%s", tools)
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
+		return e.Kind == protocol.KindToolCall && strings.Contains(string(e.Input), "to type the name")
+	}) {
+		t.Errorf("the reason did not go with the action: %+v", r.events)
+	}
+}

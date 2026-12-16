@@ -8,6 +8,7 @@ package commhead
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
@@ -84,7 +85,7 @@ type modelTalk interface {
 func (a *ownAgent) Take(ctx context.Context, t runner.Task) (runner.Taken, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, a.limit, fmt.Errorf("the agent ran past its %s", a.limit))
 	defer cancel()
-	talk, err := a.begin(ctx, agentRules)
+	talk, err := a.begin(ctx, agentRules, false)
 	if err != nil {
 		return runner.Taken{}, err
 	}
@@ -107,7 +108,7 @@ func (a *ownAgent) Take(ctx context.Context, t runner.Task) (runner.Taken, error
 func (a *ownAgent) Chat(ctx context.Context, first string, next func(context.Context) ([]string, error)) (outcome, why string) {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	talk, err := a.begin(ctx, chatRules)
+	talk, err := a.begin(ctx, chatRules, true)
 	if err != nil {
 		return protocol.OutcomeFailed, err.Error()
 	}
@@ -140,9 +141,33 @@ func thisSystem() string {
 	return ""
 }
 
+// whyArg is the argument a chat's agent gives with each action: a few
+// plain words saying why, which the person sees beside the action and in
+// an approval. The driver takes no notice of it.
+const whyArg = `{"type": "string", "description": "A few plain words for the person watching: why this action, such as \"to start a new document\"."}`
+
+// withWhy is a tool's input schema with whyArg among its properties; a
+// tool that gives no schema takes an object.
+func withWhy(schema json.RawMessage) (json.RawMessage, error) {
+	s := map[string]any{"type": "object"}
+	if len(schema) > 0 {
+		if err := json.Unmarshal(schema, &s); err != nil {
+			return nil, fmt.Errorf("read its schema: %w", err)
+		}
+	}
+	props, _ := s["properties"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+	}
+	props["why"] = json.RawMessage(whyArg)
+	s["properties"] = props
+	return json.Marshal(s)
+}
+
 // begin starts a conversation whose instructions are the definition's
-// with rules after them, offering the driver's tools.
-func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
+// with rules after them, offering the driver's tools; in a chat, where a
+// person watches each action, each with why (withWhy).
+func (a *ownAgent) begin(ctx context.Context, rules string, why bool) (modelTalk, error) {
 	tools, err := a.tools(ctx)
 	if err != nil {
 		return nil, err
@@ -150,6 +175,11 @@ func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
 	offered := make([]model.Tool, len(tools))
 	for i, t := range tools {
 		offered[i] = model.Tool{Name: t.Name, Description: t.Description, Parameters: t.InputSchema}
+		if why {
+			if offered[i].Parameters, err = withWhy(t.InputSchema); err != nil {
+				return nil, fmt.Errorf("offer %s: %w", t.Name, err)
+			}
+		}
 	}
 	system := strings.TrimSpace(a.instructions + "\n\n" + rules + thisSystem())
 	if a.live {

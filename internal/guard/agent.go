@@ -327,23 +327,64 @@ func fileAction(tool string) bool {
 	return tool == "fill_file_path" || tool == "save_workbook"
 }
 
-// fileDialog reports whether an agent's acting call of tool with args goes
-// to a system's file dialog, or for a batch whether any step does: what
-// its Open or Save button picks leaves with the page, as a file path does.
-func (g *Guard) fileDialog(tool string, args map[string]any) bool {
+// fileDialog is the system's file dialog an agent's acting call of tool
+// with args goes to, or for a batch the first one a step goes to, and
+// whether there is one: what its Open or Save button picks leaves with
+// the page, as a file path does.
+func (g *Guard) fileDialog(tool string, args map[string]any) (seenWindow, bool) {
 	if tool == "run_batch" {
-		return slices.ContainsFunc(batchSteps(args), func(s batchStep) bool {
+		for _, s := range batchSteps(args) {
 			step, _ := s.args.(map[string]any)
-			return g.fileDialog(s.tool, step)
-		})
+			if w, ok := g.fileDialog(s.tool, step); ok {
+				return w, true
+			}
+		}
+		return seenWindow{}, false
 	}
-	if groupOf(tool) != permAct || tool == "open_app" {
-		return false
+	if groupOf(tool) != permAct || tool == "open_app" || picksNoFile(tool, args) {
+		return seenWindow{}, false
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	w, ok := g.screen.windowOf(args)
-	return ok && w.file
+	return w, ok && w.file
+}
+
+// picksNoFile reports whether an action in a file dialog leaves the files
+// alone: bringing a window forward, or minimizing it; a new document's
+// shortcut (cmd+N, ctrl+N), as TextEdit opens on its Open window; and
+// Escape, which closes the dialog. Each needs no approval there.
+func picksNoFile(tool string, args map[string]any) bool {
+	switch tool {
+	case "manage_window":
+		action, _ := args["action"].(string)
+		return action == "focus" || action == "minimize"
+	case "send_shortcut":
+		keys, _ := args["keys"].([]any)
+		if len(keys) != 2 {
+			return false
+		}
+		mod, _ := keys[0].(string)
+		key, _ := keys[1].(string)
+		mod = strings.ToLower(mod)
+		return (mod == "cmd" || mod == "ctrl" || mod == "super") && strings.EqualFold(key, "n")
+	case "send_key":
+		key, _ := args["key"].(string)
+		mods, _ := args["modifiers"].([]any)
+		return len(mods) == 0 && (strings.EqualFold(key, "escape") || strings.EqualFold(key, "esc"))
+	}
+	return false
+}
+
+// dialogNote tells a person asked about an action in file dialog w where
+// it is, as a click at a point says nothing of it: "It is in the “Open”
+// window of TextEdit, a file dialog."
+func dialogNote(w seenWindow) string {
+	where := "the “" + w.title + "” window"
+	if w.app != "" {
+		where += " of " + w.app
+	}
+	return " It is in " + where + ", a file dialog."
 }
 
 // openRefusal says why the agent may not open_app with args, or "".

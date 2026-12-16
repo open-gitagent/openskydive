@@ -459,6 +459,7 @@ func TestAChatStartsWithItsAgentAndAnyFirstTask(t *testing.T) {
 	}
 	_, got = do(t, srv, http.MethodPost, "/api/agents", body(t, map[string]any{"model": "openai:gpt-realtime-2.1", "harness": "live", "files": operatorFiles(t)}))
 	watching["agent"] = decode[map[string]any](t, got)["id"]
+	watching["think"] = true // the person asked its model to think, and the computer is told so
 	c.mu.Lock()
 	c.stopped = true // the chat before has ended, so the computer is free
 	c.took = nil
@@ -469,7 +470,7 @@ func TestAChatStartsWithItsAgentAndAnyFirstTask(t *testing.T) {
 	c.mu.Lock()
 	took = c.took
 	c.mu.Unlock()
-	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); took == nil || !took.Watch || strings.Count(audit, "chat.watch") != 1 {
+	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); took == nil || !took.Watch || !took.Think || strings.Count(audit, "chat.watch") != 1 {
 		t.Errorf("the computer took %+v, and the audit log holds %s", took, audit)
 	}
 	c.mu.Lock()

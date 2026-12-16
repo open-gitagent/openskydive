@@ -410,6 +410,21 @@ func TestTheAgentAsksBeforeItActsInAFileDialog(t *testing.T) {
 		if len(r.session.questions) != 2 {
 			t.Errorf("%s: asked %q", title, r.session.questions)
 		}
+		// Bringing the dialog forward, a new document's shortcut and Escape
+		// pick no file, so they ask nothing.
+		for tool, args := range map[string]string{"manage_window": `{"window_id":3,"action":"focus"}`,
+			"send_shortcut": `{"window_id":3,"keys":["cmd","n"]}`, "send_key": `{"window_id":3,"key":"escape"}`} {
+			if _, err := r.agentCall(tool, args); err != nil {
+				t.Errorf("%s: the agent's %s %s: %v", title, tool, args, err)
+			}
+		}
+		// The person is told where the action is, as a click at a point
+		// says nothing of it.
+		for _, q := range r.session.questions {
+			if !strings.Contains(q, "It is in the “"+title+"” window of msedge, a file dialog.") {
+				t.Errorf("%s: the question does not say where the action is: %q", title, q)
+			}
+		}
 	}
 	r := newRig(t, nil, nil)
 	r.driver.results = map[string]string{"read_window": readResult("notes", "Notes", [2]string{"button", "Open"})}

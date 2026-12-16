@@ -40,9 +40,22 @@ export function askedWords(text: string): string {
 }
 
 // stepWords says an action in plain words from its tool and what it was
+// called with, and why when the agent said, such as "Opening Google
+// Chrome" or "Clicking to start a new document". A click's place on the
+// screen is said only when no why is given, as it tells a person little.
+export function stepWords(tool: string, input: Record<string, unknown> = {}): string {
+  const why = short(input.why, 80).trim();
+  if (!why) {
+    return actionWords(tool, input);
+  }
+  const words = tool === "click_element" || tool === "double_click_element" ? "Clicking" : actionWords(tool, input);
+  return /^to /i.test(why) ? `${words} ${why}` : `${words}: ${why}`;
+}
+
+// actionWords says an action in plain words from its tool and what it was
 // called with, such as "Opening Google Chrome" or "Typing “hello”"; a
 // tool it does not know is named as it is.
-export function stepWords(tool: string, input: Record<string, unknown> = {}): string {
+function actionWords(tool: string, input: Record<string, unknown>): string {
   const keys = (list: unknown) => (Array.isArray(list) ? list.join("+") : "");
   switch (tool) {
     case "open_app": {

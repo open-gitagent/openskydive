@@ -195,6 +195,7 @@ func startSession(p parts, tokenAsked bool) routeFunc {
 			Instruction  string              `json:"instruction"`
 			Permissions  string              `json:"permissions"`
 			Watch        bool                `json:"watch"`
+			Think        bool                `json:"think"`
 			Answers      []string            `json:"answers"`
 			Answering    string              `json:"answering"`
 			From         string              `json:"from"`
@@ -220,6 +221,8 @@ func startSession(p parts, tokenAsked bool) routeFunc {
 			return &badRequest{errors.New("an instruction is for a chat: give mode chat")}
 		case !chat && body.Watch:
 			return &badRequest{errors.New("watch is a chat's: give mode chat")}
+		case !chat && body.Think:
+			return &badRequest{errors.New("think is a chat's: give mode chat")}
 		case !chat && body.Permissions != "":
 			return &badRequest{errors.New("permissions are a chat's: give mode chat")}
 		case body.Permissions != "" && body.Permissions != protocol.PermissionAsk && body.Permissions != protocol.PermissionAuto:
@@ -253,7 +256,7 @@ func startSession(p parts, tokenAsked bool) routeFunc {
 			From: body.From, PauseAt: body.PauseAt}
 		if chat {
 			req.Permissions = cmp.Or(body.Permissions, protocol.PermissionAsk)
-			req.Watch, req.Actor = body.Watch, actorOf(tokenAsked)
+			req.Watch, req.Think, req.Actor = body.Watch, body.Think, actorOf(tokenAsked)
 		}
 		if answered {
 			req.Answers = body.Answers
@@ -312,7 +315,9 @@ type startRequest struct {
 	Permissions string
 	// Watch is a chat's, in the live harness or Comm Head's own loop: its agent's model is given the screen as
 	// pictures. Actor is who asked for that, as the audit log says it.
-	Watch   bool
+	Watch bool
+	// Think is a chat's: its agent's model thinks before each answer.
+	Think   bool
 	Actor   string
 	Answers []string
 	// Trigger is the trigger that starts the session, "" for a person.
@@ -383,6 +388,7 @@ func (p parts) start(ctx context.Context, req startRequest) (store.Session, erro
 		s.AgentID, s.AgentVersion = a.AgentID, a.Version
 		payload.Agent = protocol.Agent{Model: a.Model, Name: a.Name, Version: strconv.Itoa(a.Version), Files: a.Files, Harness: a.Harness}
 	}
+	payload.Think = req.Think
 	if req.Watch {
 		if payload.Agent.Harness != protocol.HarnessLive && payload.Agent.Harness != protocol.HarnessOwn {
 			return store.Session{}, &badRequest{errors.New("an agent gitagent runs does not watch the screen: leave watch out, or choose an agent in the live harness or Comm Head's own loop")}

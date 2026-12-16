@@ -107,6 +107,7 @@ export function SetupScreen() {
       <section className="card form">
         <h2>3. How the agent works</h2>
         <AsksRow />
+        <ThinksRow />
         {computer && <PicturesRow computer={computer} onChanged={setComputer} />}
       </section>
       <div className="actions">
@@ -282,6 +283,48 @@ function AsksRow() {
       <div className="setup-enter">
         <button type="button" onClick={() => choose(!asks)}>
           {asks ? "Do not ask" : "Ask first"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// thinksKey is where this browser keeps whether Talk's model thinks.
+const thinksKey = "talk-thinking";
+
+// talkThinks reports whether Talk's model thinks before each answer: off
+// unless the person turned it on on the Setup screen, as a person waits on
+// each step.
+export function talkThinks(): boolean {
+  return kept(thinksKey) === "on";
+}
+
+// ThinksRow is the choice whether Talk's model thinks before each answer:
+// slower, and more careful with a task of several steps. It holds for the
+// next chat.
+function ThinksRow() {
+  const [thinks, setThinks] = useState(talkThinks());
+
+  // choose keeps the choice in this browser.
+  function choose(on: boolean) {
+    keep(thinksKey, on ? "on" : "off");
+    setThinks(on);
+  }
+
+  return (
+    <div className="setup-row">
+      <div className="setup-what">
+        <strong>Thinking</strong> <span className={thinks ? "tag good" : "tag"}>{thinks ? "On" : "Off"}</span>
+        <div className="quiet small">
+          {thinks
+            ? "The model thinks before each step: one to three seconds slower, more careful with longer tasks."
+            : "The model answers at once: fastest."}{" "}
+          A change holds from the next chat.
+        </div>
+      </div>
+      <div className="setup-enter">
+        <button type="button" onClick={() => choose(!thinks)}>
+          {thinks ? "Turn off" : "Turn on"}
         </button>
       </div>
     </div>

@@ -20,7 +20,7 @@ import {
 import { chatListens, chatWaits, useRun } from "./follow";
 import { go } from "./route";
 import { Approvals } from "./Session";
-import { fitAgent, talkPermissions, usualAgent } from "./Setup";
+import { fitAgent, talkPermissions, talkThinks, usualAgent } from "./Setup";
 import { Speak, type Hearing } from "./Speak";
 import { Activity, stepWords } from "./Activity";
 import { errorText, whyNoAgent } from "./ui";
@@ -165,7 +165,7 @@ export function Talk() {
     if (chat.current) {
       return Promise.resolve(chat.current);
     }
-    starting.current ??= startChat(computer.id, agent.id, "", talkPermissions(), watches)
+    starting.current ??= startChat(computer.id, agent.id, "", talkPermissions(), watches, talkThinks())
       .then((s) => {
         chat.current = s.id;
         setRun(s.id);

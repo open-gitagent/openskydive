@@ -144,7 +144,11 @@ other, saying why.
 - **`fill_file_path`**, and any action in a system's file dialog (a window
   titled Open, Save As, File Upload and the like, or one whose read shows a
   "File name" field), go only once a person approves them: what the dialog
-  picks leaves with the page. So does **`save_workbook`**, where the
+  picks leaves with the page. The question says which dialog ("It is in
+  the “Open” window of TextEdit, a file dialog."). Bringing the dialog
+  forward or minimizing it, a new document's shortcut (cmd+N, ctrl+N, as
+  TextEdit opens on its Open window) and Escape pick no file, and are not
+  asked. So does **`save_workbook`**, where the
   workbook is or as a path: a save may replace what its file held, and a
   save as puts a file where its path says. A workflow's own excel save
   step is not asked.

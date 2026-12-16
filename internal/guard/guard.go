@@ -266,7 +266,7 @@ func (g *Guard) judge(ctx context.Context, tool string, doc any, input json.RawM
 	if g.pictures != nil && takesPicture(tool, doc) && !g.pictures() {
 		return nil, "this computer's screenshots are off, so no picture of its screen is taken: read a window as text (read_window, without include_screenshot) or list the windows (find_windows)"
 	}
-	approve := false
+	approve, note := false, ""
 	for i, t := range tools {
 		if why := g.perms.refusal(t); why != "" {
 			if i > 0 {
@@ -288,7 +288,11 @@ func (g *Guard) judge(ctx context.Context, tool string, doc any, input json.RawM
 		if why := g.agentRefusal(tool, args); why != "" {
 			return nil, why
 		}
-		approve = approve || g.fileDialog(tool, args) || g.chat == "" && g.asksFirst(tool, args)
+		dialog, inDialog := g.fileDialog(tool, args)
+		if inDialog {
+			approve, note = true, dialogNote(dialog)
+		}
+		approve = approve || g.chat == "" && g.asksFirst(tool, args)
 	}
 	swapped, err := g.swap(tool, args)
 	if err != nil {
@@ -309,7 +313,7 @@ func (g *Guard) judge(ctx context.Context, tool string, doc any, input json.RawM
 	}
 
 	if approve {
-		if why := g.approval(ctx, fmt.Sprintf("Allow %s with %s?", tool, cut(string(input)))); why != "" {
+		if why := g.approval(ctx, fmt.Sprintf("Allow %s with %s?%s", tool, cut(string(input)), note)); why != "" {
 			return nil, why
 		}
 	}

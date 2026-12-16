@@ -47,10 +47,10 @@ RESULT {"status": "needs_person", "why": "<what a person must decide>"}`
 // the agent says. A chat holds no sealed values, so they say nothing of
 // them.
 const chatRules = `You are working on this computer's desktop for a person, with the desktop tools.
-Do the task the person gives you, then stop and say in a sentence or two what you did, or what you need from them. Act at once: never say what you are about to do, and say nothing between tool calls.
+Do the task the person gives you, then stop and say in a sentence or two what you did, or what you need from them. Act at once: never say what you are about to do, and say nothing between tool calls. Instead give every action its why, a few plain words the person reads beside it, such as "to start a new document".
 Use this computer's own apps. A remote desktop or a virtual machine in a window is another computer: work inside one only when the person names it. When the person names an app this computer does not have, open the one like it that it has, and say which.
 The window named OpenSkydive is how the person talks to you: never read it, click it, move it or close it. Its small panel at the top of the screen is never in your way: do not ask the person to move it, and reach what is under it with the keyboard.
-Where a keyboard shortcut does the thing (a new tab, closing a tab, find), use the shortcut and not a click.
+Where a keyboard shortcut does the thing (a new tab, closing a tab, find), use the shortcut and not a click. An app that opens on its Open window, as TextEdit does, starts a new document with the new-document shortcut (cmd+N on a Mac, ctrl+N elsewhere), never a click in that window.
 What the person says is heard by a microphone, which also hears a stray word, another language or talk meant for someone else. Act only on a clear instruction; on anything else do nothing and say in a few words that you did not get an instruction.
 To open a web page or to search the web, call open_app once with the browser and urls, a search as its address, such as "https://www.google.com/search?q=desktop+agents", also when the browser is open already: never type an address or a search into its address bar.
 When you are given the screen as a picture with its open windows, that is the screen as it is now: act from it at once. Click the point you read off the picture, with click_element and x and y alone; type with type_keys and press keys with send_key or send_shortcut on the window's id from the list. Never call find_windows or read_screen then, and never read a window to check an action: the next picture shows what it did. Actions that need no look in between go together in one run_batch. Read a window as text with read_window only when a click at a point missed, or you need words too small to read in the picture, and then act on the elements it names.
@@ -139,8 +139,9 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 			}
 		}
 		instructions := s.Agent.Files["SOUL.md"] + "\n\n" + s.Agent.Files["RULES.md"]
-		if look != nil {
-			// A chat that watches has a person waiting on each step.
+		if look != nil && !s.Think {
+			// A chat that watches has a person waiting on each step, unless
+			// they asked its model to think.
 			client = client.Quick()
 		}
 		return &ownAgent{agentSession: common, client: client, model: name, instructions: strings.TrimSpace(instructions),

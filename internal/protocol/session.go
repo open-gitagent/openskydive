@@ -39,6 +39,10 @@ type Session struct {
 	// agent's model is given the screen as a picture before each of its
 	// answers, when the screen has changed.
 	Watch bool `json:"watch,omitempty"`
+	// Think is a chat's, in Comm Head's own loop: its agent's model thinks
+	// before each answer, slower and more careful. Without it, a chat that
+	// watches the screen has its model answer at once.
+	Think bool `json:"think,omitempty"`
 }
 
 // The permission modes of a chat. In both, the guard holds the agent to

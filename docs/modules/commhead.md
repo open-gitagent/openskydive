@@ -273,7 +273,11 @@ next start.
   the model is told of each instant command with what is said next.
   The guard is shown the listed windows, so keys may go to one, and a
   GPT-5 model is asked without its hidden reasoning (`model.Quick`), a
-  step then taking a second or two: with the session's
+  step then taking a second or two, unless the session's `think` asks the
+  model to think (the Setup screen's Thinking, off by default), slower and
+  more careful. In a chat each tool is offered with `why`, a few plain
+  words the person reads beside the action and in an approval; the driver
+  takes no notice of it. With the session's
   `watch`, the model is given a picture of the screen (a JPEG, as the
   stream sends) before each of its answers, when the screen has changed
   since the last one, and only the two newest stay in the conversation.
