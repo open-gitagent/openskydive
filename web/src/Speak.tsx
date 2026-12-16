@@ -17,21 +17,29 @@ const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevic
 const clipRate = 24000;
 const clipSeconds = 30;
 
+// loud is the loudness, from 0 to 1, above which the person is taken to
+// be speaking, and quietFor how many milliseconds of quiet end what they
+// were saying.
+const loud = 0.02;
+const quietFor = 1200;
+
 // clipOf turns a recording into the clip a live agent's model hears: one
 // channel of 16-bit samples, clipRate a second, the low byte first, in
-// base64. It gives "" for a recording longer than a session takes.
-async function clipOf(recording: Blob): Promise<string> {
+// base64. The first skip seconds, in which nobody spoke, are left out. It
+// gives "" for a recording longer than a session takes.
+async function clipOf(recording: Blob, skip: number): Promise<string> {
   const audio = new AudioContext();
   try {
     const heard = await audio.decodeAudioData(await recording.arrayBuffer());
-    if (heard.duration > clipSeconds) {
+    const length = heard.duration - skip;
+    if (length > clipSeconds) {
       return "";
     }
-    const again = new OfflineAudioContext(1, Math.max(1, Math.ceil(heard.duration * clipRate)), clipRate);
+    const again = new OfflineAudioContext(1, Math.max(1, Math.ceil(length * clipRate)), clipRate);
     const source = again.createBufferSource();
     source.buffer = heard;
     source.connect(again.destination);
-    source.start();
+    source.start(0, skip);
     const samples = (await again.startRendering()).getChannelData(0);
     const bytes = new Uint8Array(samples.length * 2);
     const view = new DataView(bytes.buffer);
@@ -62,7 +70,8 @@ function beep(pitch: number) {
 
 // Speak is the microphone button: one click starts listening, the next
 // stops, and the words said are given to onWords, which sends them or
-// shows them in the message box. With onClip, the recording is first
+// shows them in the message box. While it listens, each thing said goes
+// as soon as the person pauses, so nobody waits for a click to be heard. With onClip, the recording is first
 // offered as a clip, for an agent whose model hears it itself; the words
 // are read from it only when onClip does not take it. Ctrl+Shift+Space
 // does what the click does, from anywhere on the page, so a task is said
@@ -77,25 +86,48 @@ export function Speak({
   onWords: (words: string) => void;
   onClip?: (clip: string) => Promise<boolean>;
 }) {
-  const [state, setState] = useState<"idle" | "listening" | "reading">("idle");
+  const [state, setState] = useState<"idle" | "listening">("idle");
   const [problem, setProblem] = useState("");
-  const recorder = useRef<MediaRecorder | null>(null);
+  // hush ends the listening under way; null while not listening.
+  const hush = useRef<(() => void) | null>(null);
+  // The newest of what the page gave, for a recording that ends later.
+  const given = useRef({ onWords, onClip });
+  given.current = { onWords, onClip };
 
   // A person who leaves the chat while speaking is no longer heard, and
-  // what they said so far goes nowhere.
-  useEffect(
-    () => () => {
-      const rec = recorder.current;
-      if (rec) {
-        rec.onstop = null;
-        rec.stream.getTracks().forEach((t) => t.stop());
-      }
-    },
-    [],
-  );
+  // what they said last goes nowhere.
+  useEffect(() => () => hush.current?.(), []);
 
-  // listen asks the browser for the microphone and records until stopped;
-  // the clip then goes to the Console, which answers with its words.
+  // said sends one thing the person said: as a clip when the agent's
+  // model hears it itself, else as the words read from it. A recording
+  // the browser cannot turn into a clip is read as words too.
+  async function said(recording: Blob, skip: number) {
+    const { onWords, onClip } = given.current;
+    if (onClip) {
+      const clip = await clipOf(recording, skip).catch(() => "");
+      if (clip && (await onClip(clip))) {
+        return;
+      }
+    }
+    try {
+      const words = await hearSpeech(recording);
+      if (words) {
+        onWords(words);
+      } else {
+        setProblem("No words were heard");
+      }
+    } catch (err) {
+      setProblem(errorText(err));
+    }
+  }
+
+  // listen asks the browser for the microphone and listens until
+  // stopped. Each thing said is sent when the person has been quiet for
+  // quietFor after it, and the microphone goes on listening for the next.
+  //
+  // The microphone's loudness is looked at ten times a second: above
+  // loud, the person is speaking. A recording in which nobody spoke is
+  // dropped, and begun again every clipSeconds so that none grows long.
   async function listen() {
     setProblem("");
     let stream: MediaStream;
@@ -105,49 +137,84 @@ export function Speak({
       setProblem("The browser gave no microphone: allow it for this page, then try again");
       return;
     }
-    const parts: Blob[] = [];
-    const rec = new MediaRecorder(stream);
-    rec.ondataavailable = (e) => parts.push(e.data);
-    rec.onstop = async () => {
-      // The browser shows the microphone as in use until its tracks stop.
+    const audio = new AudioContext();
+    const meter = audio.createAnalyser();
+    audio.createMediaStreamSource(stream).connect(meter);
+    const samples = new Float32Array(meter.fftSize);
+    let rec: MediaRecorder;
+    let spoke = false;
+    let began = 0;
+    let first = 0;
+    let quietSince = 0;
+    let over = false;
+    // release gives the microphone back: the browser shows it as in use
+    // until its tracks stop.
+    const release = () => {
       stream.getTracks().forEach((t) => t.stop());
-      recorder.current = null;
-      setState("reading");
-      const recording = new Blob(parts, { type: rec.mimeType });
-      if (onClip) {
-        // A recording the browser cannot turn into a clip is read as
-        // words, like one the agent does not take.
-        const clip = await clipOf(recording).catch(() => "");
-        if (clip && (await onClip(clip))) {
-          setState("idle");
-          return;
-        }
-      }
-      try {
-        const words = await hearSpeech(recording);
-        if (words) {
-          onWords(words);
+      audio.close();
+    };
+
+    // record begins the next recording on the open microphone.
+    const record = () => {
+      const parts: Blob[] = [];
+      const mine = new MediaRecorder(stream);
+      mine.ondataavailable = (e) => parts.push(e.data);
+      mine.onstop = () => {
+        // What was said starts a little before it was first loud.
+        const heard = spoke;
+        const skip = Math.max(0, (first - began - 400) / 1000);
+        if (over) {
+          release();
         } else {
-          setProblem("No words were heard");
+          record();
         }
-      } catch (err) {
-        setProblem(errorText(err));
+        if (heard) {
+          said(new Blob(parts, { type: mine.mimeType }), skip);
+        }
+      };
+      spoke = false;
+      began = Date.now();
+      rec = mine;
+      mine.start();
+    };
+    const look = window.setInterval(() => {
+      meter.getFloatTimeDomainData(samples);
+      const now = Date.now();
+      if (Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) > loud) {
+        if (!spoke) {
+          first = now;
+        }
+        spoke = true;
+        quietSince = now;
+      }
+      const ended = spoke ? now - quietSince > quietFor : now - began > clipSeconds * 1000;
+      if (ended && rec.state === "recording") {
+        rec.stop();
+      }
+    }, 100);
+    hush.current = () => {
+      over = true;
+      hush.current = null;
+      window.clearInterval(look);
+      // A recording that has stopped already releases the microphone
+      // when its end is handled.
+      if (rec.state === "recording") {
+        rec.stop();
       }
       setState("idle");
     };
-    recorder.current = rec;
-    rec.start();
+    record();
     setState("listening");
   }
 
-  // toggle starts listening, or stops it; it does nothing while the
-  // words of the last recording are still being read.
+  // toggle starts listening, or stops it; what was being said when it
+  // stops is still sent.
   function toggle() {
-    if (disabled || state === "reading") {
+    if (disabled) {
       return;
     }
-    if (state === "listening") {
-      recorder.current?.stop();
+    if (hush.current) {
+      hush.current();
     } else {
       listen();
     }
@@ -197,15 +264,13 @@ export function Speak({
         type="button"
         className={state === "listening" ? "small primary" : "small quiet"}
         onClick={toggle}
-        disabled={disabled || state === "reading"}
+        disabled={disabled}
         aria-pressed={state === "listening"}
         aria-label={state === "listening" ? "Stop listening" : "Speak a message"}
         title={
           state === "listening"
-            ? "Listening: click or press Ctrl+Shift+Space to stop"
-            : state === "reading"
-              ? "Reading what was said"
-              : "Speak a message (Ctrl+Shift+Space)"
+            ? "Listening: what you say is sent when you pause. Click or press Ctrl+Shift+Space to stop"
+            : "Speak a message (Ctrl+Shift+Space)"
         }
       >
         <Icon name={state === "listening" ? "stop" : "mic"} />

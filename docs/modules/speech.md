@@ -46,8 +46,12 @@ setting:
 | `CONSOLE_OPENAI_KEY` | The OpenAI connector's key (the model note), which the speech service takes too, at `CONSOLE_OPENAI_URL`. Without it the Console runs, and the route answers `503`, saying to set it |
 
 **The page**: `Speak` (`web/src/Speak.tsx`), the microphone button beside a
-chat's message box. One click starts listening, the next stops; the words
-are added to what the box holds. It is not shown in a browser that cannot
+chat's message box. One click starts listening, the next stops. While it
+listens, each thing said is sent when the person has been quiet for 1.2
+seconds after it, and the microphone goes on listening for the next, so
+nobody waits for a click to be heard; a recording in which nobody spoke
+is dropped. The words are added to what the box holds, or the clip goes
+straight to a live agent. It is not shown in a browser that cannot
 record, which is any page loaded over http from another computer.
 
 ## Decided in the design check
