@@ -4,12 +4,19 @@
 # script.
 $ErrorActionPreference = 'Stop'
 
-$console = if ($env:CONSOLE_ADDR) { $env:CONSOLE_ADDR } else { '127.0.0.1:8000' }
-Start-Job -ArgumentList "http://$console" -ScriptBlock {
+# Ports of its own: 8000 and 8080, the quick start's, are often held by
+# another program on a person's computer, and then nothing here would
+# start.
+if (-not $env:CONSOLE_ADDR) { $env:CONSOLE_ADDR = '127.0.0.1:47800' }
+if (-not $env:COMMHEAD_ADDR) { $env:COMMHEAD_ADDR = '127.0.0.1:47880' }
+
+# The page opens once the Console holds this computer: the Console alone
+# answers a moment before, also when Comm Head did not start.
+Start-Job -ArgumentList "http://$($env:CONSOLE_ADDR)" -ScriptBlock {
     param($page)
     foreach ($i in 1..60) {
         Start-Sleep -Milliseconds 500
-        try { Invoke-RestMethod "$page/api/agents" | Out-Null; Start-Process $page; return } catch {}
+        try { if ((Invoke-WebRequest -UseBasicParsing "$page/api/computers").Content -match '"id"') { Start-Process $page; return } } catch {}
     }
 } | Out-Null
 
