@@ -44,13 +44,18 @@ type Live struct {
 	// connection ends, with ended saying why.
 	events chan liveEvent
 	ended  error
+	// heard carries the words the service heard in each clip, once it has
+	// written them down; closed when the connection ends.
+	heard chan string
 }
 
 // liveEvent is an event the service sends, as far as it is read: an
 // error, or a response that is done, with what it holds.
 type liveEvent struct {
-	Type  string `json:"type"`
-	Error struct {
+	Type string `json:"type"`
+	// Transcript is the words heard in a clip, in the event that says them.
+	Transcript string `json:"transcript"`
+	Error      struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
@@ -78,6 +83,13 @@ type liveEvent struct {
 	} `json:"response"`
 }
 
+// hearModel is the model that writes down the words of a clip, for the
+// person to read; the real-time model hears the clip itself.
+const hearModel = "gpt-4o-mini-transcribe"
+
+// wroteDown is the event that carries the words heard in a clip.
+const wroteDown = "conversation.item.input_audio_transcription.completed"
+
 // Live opens a conversation with the real-time model name, such as
 // "gpt-realtime-2.1", given its instructions and the tools it may call. It
 // answers in text only. The caller closes it.
@@ -92,7 +104,7 @@ func (c *Client) Live(ctx context.Context, name, instructions string, tools []To
 		return nil, c.fail(what, refused(c.title, res, err))
 	}
 	conn.SetReadLimit(maxAnswer)
-	l := &Live{c: c, what: what, conn: conn, events: make(chan liveEvent, 16)}
+	l := &Live{c: c, what: what, conn: conn, events: make(chan liveEvent, 16), heard: make(chan string, 16)}
 	go l.read()
 
 	offered := make([]any, len(tools))
@@ -109,7 +121,8 @@ func (c *Client) Live(ctx context.Context, name, instructions string, tools []To
 		"type": "realtime", "instructions": instructions, "output_modalities": []string{"text"},
 		"tools": offered, "tool_choice": "auto",
 		"audio": map[string]any{"input": map[string]any{
-			"format": map[string]any{"type": "audio/pcm", "rate": ClipRate}, "turn_detection": nil}}}})
+			"format": map[string]any{"type": "audio/pcm", "rate": ClipRate}, "turn_detection": nil,
+			"transcription": map[string]string{"model": hearModel}}}}})
 	if err == nil {
 		_, err = l.wait(ctx, "session.updated")
 	}
@@ -142,6 +155,7 @@ func refused(title string, res *http.Response, err error) error {
 // service's pings are answered and the connection stays open.
 func (l *Live) read() {
 	defer close(l.events)
+	defer close(l.heard)
 	for {
 		_, b, err := l.conn.Read(context.Background())
 		if err != nil {
@@ -155,6 +169,12 @@ func (l *Live) read() {
 		switch e.Type {
 		case "session.updated", "response.done", "error":
 			l.events <- e
+		case wroteDown:
+			// Words nobody reads are dropped, not waited for.
+			select {
+			case l.heard <- e.Transcript:
+			default:
+			}
 		}
 	}
 }
@@ -191,6 +211,14 @@ func (l *Live) send(ctx context.Context, event map[string]any) error {
 		return l.c.fail(l.what, err)
 	}
 	return nil
+}
+
+// Heard gives the words the service heard in each clip Hear gave it, for
+// a person to read what they said. They come a moment after the clip,
+// and the model does not wait for them. It is closed when the connection
+// ends.
+func (l *Live) Heard() <-chan string {
+	return l.heard
 }
 
 // said sends what a person gave, as one turn of theirs.

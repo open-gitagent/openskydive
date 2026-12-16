@@ -3,6 +3,7 @@
 package protocol
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,13 @@ func TestASteerIsReadStrictly(t *testing.T) {
 		{`{"action": "message"}`, false},
 		{`{"action": "message", "text": "  "}`, false},
 		{`{"action": "message", "text": "` + strings.Repeat("x", MaxSteerText+1) + `"}`, false},
+		{`{"action": "message", "clip": "AAA="}`, true},
+		{`{"action": "message", "clip": "` + base64.StdEncoding.EncodeToString(make([]byte, MaxSteerClip)) + `"}`, true},
+		{`{"action": "message", "clip": "` + base64.StdEncoding.EncodeToString(make([]byte, MaxSteerClip+2)) + `"}`, false},
+		{`{"action": "message", "clip": "AAAA"}`, false},
+		{`{"action": "message", "clip": "AAA=", "text": "Press Save."}`, false},
+		{`{"action": "message", "clip": "not base64!"}`, false},
+		{`{"action": "pause", "clip": "AAA="}`, false},
 		{`{"action": "pause", "row": 2}`, false},
 		{`{"action": "pause", "text": "now"}`, false},
 		{`{"action": "fly"}`, false},

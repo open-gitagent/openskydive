@@ -267,8 +267,8 @@ export interface Session {
   // row_results are how each row ended, with the fields put again; rows,
   // above, have a sealed column's cells as "••••".
   row_results?: RowResult[] | null;
-  // mode is how one session alone played, with its agent's name and
-  // harness; left out for a chat.
+  // mode is how one session alone played, left out for a chat, with its
+  // agent's name and harness.
   mode?: typeof asRecorded | typeof agentStepsIn;
   agent_name?: string;
   harness?: string;
@@ -1064,9 +1064,12 @@ export async function checkTargets(computer: string, check: TargetCheck): Promis
 // next step), "resume", "step" (it plays one step and pauses again before
 // the next), "skip_row" with the row it leaves (from 1),
 // "message" with text, which its agent reads with its next tool's answer,
+// or with a clip in its place, what a person said as sound (one channel
+// of 16-bit samples, 24 000 a second, in base64), which a live agent's
+// model hears itself and any other agent refuses,
 // or, in a chat, "stop_task", which stops the agent's task at its next
 // action and keeps the chat open.
-export type Steer = { action: "pause" | "resume" | "step" | "stop_task" } | { action: "skip_row"; row: number } | { action: "message"; text: string };
+export type Steer = { action: "pause" | "resume" | "step" | "stop_task" } | { action: "skip_row"; row: number } | { action: "message"; text: string } | { action: "message"; clip: string };
 
 // steerSession steers a running session. A 409 says why it cannot be
 // steered so: it has ended, or no agent listens.

@@ -125,6 +125,10 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
 - **A WebSocket library, `github.com/coder/websocket`**: the real-time
   service is reached only over a WebSocket, and the standard library has
   none. It has no dependencies of its own.
+- **A clip's words are written down beside the answer**: the service is
+  asked to write down what it heard in each clip, and `Heard` gives the
+  words as they come. The model does not wait for them: it hears the
+  clip itself.
 - **The service does not decide when a person has stopped speaking**: a
   clip is whole when it is given, so the service's own listening for
   silence is turned off.

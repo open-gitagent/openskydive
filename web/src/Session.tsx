@@ -186,6 +186,18 @@ export function SessionScreen({ id }: { id: string }) {
     }
   }
 
+  // speak sends what the person said as a clip, for a live agent's model
+  // to hear itself. A clip the session does not take is no error here:
+  // the words are then read from it and sent as typed ones are.
+  async function speak(clip: string): Promise<boolean> {
+    try {
+      await steerSession(id, { action: "message", clip });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // toggleSide folds the side panel away or brings it back, kept for the
   // next run's page.
   function toggleSide() {
@@ -281,7 +293,15 @@ export function SessionScreen({ id }: { id: string }) {
       <div className={`run-body${side ? "" : " no-side"}`} ref={body} style={{ "--run-side": `${sideWidth}px` } as CSSProperties}>
         <section className="card flush run-pane run-main" aria-label={isChat ? "Conversation" : "Timeline"}>
           {isChat ? (
-            <ChatView session={session} events={events} stopping={stopping} onTell={tell} onStopTask={stopTask} onEnd={stopIt} />
+            <ChatView
+              session={session}
+              events={events}
+              stopping={stopping}
+              onTell={tell}
+              onSpeak={session.harness === "live" ? speak : undefined}
+              onStopTask={stopTask}
+              onEnd={stopIt}
+            />
           ) : (
             <>
               <StepsPane shown={shown} session={session} columns={columns} />

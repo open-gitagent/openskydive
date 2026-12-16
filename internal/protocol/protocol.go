@@ -30,8 +30,9 @@ const MaxSession = 8 << 20
 const MaxApproval = 64 << 10
 
 // MaxSteer is the largest body of POST /v1/sessions/{id}/steer: room for a
-// message of MaxSteerText characters of any script, escaped.
-const MaxSteer = 32 << 10
+// message of MaxSteerText characters of any script, escaped, or for a
+// clip of MaxSteerClip bytes in base64.
+const MaxSteer = 2<<20 + 32<<10
 
 // MaxVaultSettings is the largest body of PUT /v1/vault.
 const MaxVaultSettings = 4 << 10

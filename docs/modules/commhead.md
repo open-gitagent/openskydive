@@ -224,6 +224,14 @@ next start.
   re-encoding the last picture when the screen stands still, since the
   capture sends nothing then.
 
+- **A live agent hears a person's speech itself**: a message said as a
+  clip goes to the real-time model as sound, with no speech-to-text
+  first, so the action starts about as soon as after typed words. The
+  service also writes the words down, a moment later, and they are
+  written into the session's events, sealed values hidden, so the person
+  reads what was heard. The other harnesses take typed words alone, and
+  the page reads the words from the recording for them.
+
 ## Where the code is
 
 `cmd/commhead/main.go` is the program: its commands and settings.

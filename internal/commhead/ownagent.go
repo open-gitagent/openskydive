@@ -126,7 +126,9 @@ func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
 		if err != nil {
 			return nil, errors.New(a.hide(err.Error()))
 		}
-		return &liveTalk{a: a, open: open}, nil
+		t := &liveTalk{a: a, open: open}
+		go t.written()
+		return t, nil
 	}
 	return &conversation{a: a, messages: []model.Message{{Role: "system", Content: system}}, tools: offered}, nil
 }

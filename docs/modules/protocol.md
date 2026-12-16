@@ -82,7 +82,10 @@ them between sessions, and health shows `screenshots` (left out by a Comm
 Head too old to have it), which is where the Console reads them.
 
 **Steer**: the body of `POST /v1/sessions/{id}/steer`: `{"action", "row",
-"text"}`, the action one of `pause` (the session stops before its next
+"text", "clip"}`. A `message` holds its words in `text`, or in their place
+a `clip` of a person saying them: one channel of 16-bit samples, 24,000 a
+second, the low byte first, in base64, at most thirty seconds
+(`MaxSteerClip`); only a live agent takes a clip. The action is one of `pause` (the session stops before its next
 step), `resume`, `step` (a resume that pauses again before the step
 after, so one step plays), `skip_row` with the `row` it leaves (which, if still
 playing, ends `skipped` before its next step; a skip that comes as that row

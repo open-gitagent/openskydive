@@ -165,7 +165,7 @@ func steerSession(c *sessions.Computer) http.HandlerFunc {
 		}
 		err = c.Steer(r.PathValue("id"), st)
 		switch {
-		case errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrNoAgent):
+		case errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrNoAgent), errors.Is(err, sessions.ErrNoClips):
 			fail(w, http.StatusConflict, err)
 		case errors.Is(err, sessions.ErrNotFound):
 			fail(w, http.StatusNotFound, err)

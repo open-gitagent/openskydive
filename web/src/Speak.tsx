@@ -1,5 +1,6 @@
 // The microphone beside a chat's message box: a person says a message
-// in place of typing it, and reads the words before sending them.
+// in place of typing it. A live agent's model hears the recording
+// itself; for any other the words are read from it first.
 
 import { useEffect, useRef, useState } from "react";
 import { hearSpeech } from "./api";
@@ -10,11 +11,55 @@ import { errorText } from "./ui";
 // browser gives none to a page loaded over http from another computer.
 const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
+// clipRate is how many samples a second a clip holds, and clipSeconds the
+// longest clip a session takes.
+const clipRate = 24000;
+const clipSeconds = 30;
+
+// clipOf turns a recording into the clip a live agent's model hears: one
+// channel of 16-bit samples, clipRate a second, the low byte first, in
+// base64. It gives "" for a recording longer than a session takes.
+async function clipOf(recording: Blob): Promise<string> {
+  const audio = new AudioContext();
+  try {
+    const heard = await audio.decodeAudioData(await recording.arrayBuffer());
+    if (heard.duration > clipSeconds) {
+      return "";
+    }
+    const again = new OfflineAudioContext(1, Math.max(1, Math.ceil(heard.duration * clipRate)), clipRate);
+    const source = again.createBufferSource();
+    source.buffer = heard;
+    source.connect(again.destination);
+    source.start();
+    const samples = (await again.startRendering()).getChannelData(0);
+    const bytes = new Uint8Array(samples.length * 2);
+    const view = new DataView(bytes.buffer);
+    samples.forEach((v, i) => view.setInt16(i * 2, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true));
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(text);
+  } finally {
+    audio.close();
+  }
+}
+
 // Speak is the microphone button: one click starts listening, the next
 // stops, and the words said are given to onWords, which sends them or
-// shows them in the message box. It shows nothing in a browser that
-// cannot record.
-export function Speak({ disabled, onWords }: { disabled: boolean; onWords: (words: string) => void }) {
+// shows them in the message box. With onClip, the recording is first
+// offered as a clip, for an agent whose model hears it itself; the words
+// are read from it only when onClip does not take it. It shows nothing in
+// a browser that cannot record.
+export function Speak({
+  disabled,
+  onWords,
+  onClip,
+}: {
+  disabled: boolean;
+  onWords: (words: string) => void;
+  onClip?: (clip: string) => Promise<boolean>;
+}) {
   const [state, setState] = useState<"idle" | "listening" | "reading">("idle");
   const [problem, setProblem] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
@@ -51,8 +96,18 @@ export function Speak({ disabled, onWords }: { disabled: boolean; onWords: (word
       stream.getTracks().forEach((t) => t.stop());
       recorder.current = null;
       setState("reading");
+      const recording = new Blob(parts, { type: rec.mimeType });
+      if (onClip) {
+        // A recording the browser cannot turn into a clip is read as
+        // words, like one the agent does not take.
+        const clip = await clipOf(recording).catch(() => "");
+        if (clip && (await onClip(clip))) {
+          setState("idle");
+          return;
+        }
+      }
       try {
-        const words = await hearSpeech(new Blob(parts, { type: rec.mimeType }));
+        const words = await hearSpeech(recording);
         if (words) {
           onWords(words);
         } else {

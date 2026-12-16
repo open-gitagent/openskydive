@@ -21,7 +21,7 @@ a session plays, the runner, is its own module.
 | `GET /v1/sessions/{id}/events` | The session's events as Server-Sent Events: those after `Last-Event-ID` (or `?after=`), then each new one as it is written, until the session has ended and its last event is sent. A keepalive every 15 seconds while nothing happens |
 | `POST /v1/sessions/{id}/stop` | Stops it; answers `204` once it has ended |
 | `POST /v1/sessions/{id}/answer` | A person's answer to an approval it waits on; `404` when none with that id waits |
-| `POST /v1/sessions/{id}/steer` | A person steers the running session (`protocol.Steer`, as `Steer` below takes it): `204`; `400` for a way the session does not take; `409` once it has ended, or for a message or a stop no agent listens to; `404` for a session this computer does not have |
+| `POST /v1/sessions/{id}/steer` | A person steers the running session (`protocol.Steer`, as `Steer` below takes it): `204`; `400` for a way the session does not take; `409` once it has ended, for a message or a stop no agent listens to, or for a clip said to an agent that reads typed words alone (`ErrNoClips`); `404` for a session this computer does not have |
 | `DELETE /v1/sessions/{id}` | The Console has saved every event: the session is forgotten and its file deleted. `409` while it runs |
 
 Errors are `{"error": "..."}`. Comm Head keeps the files in
@@ -63,6 +63,12 @@ folder.
   says, once, that a person stopped the chat's task, a stop asked while
   the agent waited being dropped as `Next` gives the next task.
 - `Log`: `Append`, `After(id)`, `Wait(ctx, id)`, `Ended()`.
+
+- **Speech as sound**: `TakeClips()` says the session's agent takes a
+  person's speech as sound, and `Clips()` gives it the clips said since
+  it last asked, once each. A clip's place among the person's words
+  (`Told`) is held by a note, and its event says only that the person
+  spoke: the session never reads a clip.
 
 ## Invariants
 

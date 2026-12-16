@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -133,7 +134,7 @@ func TestALiveConversationOpensWithItsInstructionsAndTools(t *testing.T) {
 		t.Fatalf("got %d updates for the model %q", len(updates), p.model)
 	}
 	got, _ := json.Marshal(updates[0]["session"])
-	want := `{"audio":{"input":{"format":{"rate":24000,"type":"audio/pcm"},"turn_detection":null}},"instructions":"Act at once.","output_modalities":["text"],` +
+	want := `{"audio":{"input":{"format":{"rate":24000,"type":"audio/pcm"},"transcription":{"model":"gpt-4o-mini-transcribe"},"turn_detection":null}},"instructions":"Act at once.","output_modalities":["text"],` +
 		`"tool_choice":"auto","tools":[{"description":"Click an element.","name":"click","parameters":{"type":"object"},"type":"function"}],"type":"realtime"}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -190,6 +191,28 @@ func TestAClipIsSentInPartsThenClosed(t *testing.T) {
 	}
 	if len(parts) != 3 || !bytes.Equal(got, clip) || len(p.sent("input_audio_buffer.commit")) != 1 {
 		t.Errorf("got %d parts holding %d bytes, closed %d times", len(parts), len(got), len(p.sent("input_audio_buffer.commit")))
+	}
+}
+
+// TestTheWordsHeardInAClipAreGiven checks Heard: the words the service
+// wrote down for a clip are given to whoever reads them, and the answer
+// does not wait for them.
+func TestTheWordsHeardInAClipAreGiven(t *testing.T) {
+	_, l := openLive(t, `{"type":"conversation.item.input_audio_transcription.completed","transcript":"Press Save."}`+"\n"+
+		done(`[{"type":"message","content":[{"type":"output_text","text":"Saved."}]}]`))
+	if err := l.Hear(t.Context(), []byte{1, 2, 3, 4}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Respond(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-l.Heard():
+		if got != "Press Save." {
+			t.Errorf("heard %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the words heard never came")
 	}
 }
 

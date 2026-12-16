@@ -6,6 +6,7 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,6 +49,7 @@ type pretendCommHead struct {
 	forgot   bool
 	stopped  bool
 	steered  []string // each steer's action, in order
+	clip     []byte   // the clip of the last steer
 	answered []protocol.Approval
 	vault    *protocol.VaultSettings
 	settings *protocol.Settings
@@ -145,6 +147,7 @@ func (c *pretendCommHead) serve(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"error": "the session has ended"}`, http.StatusConflict)
 		default:
 			c.steered = append(c.steered, st.Action)
+			c.clip = st.Clip
 			w.WriteHeader(http.StatusNoContent)
 		}
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/answer"):
@@ -560,6 +563,24 @@ func TestASessionStartsAtAStepAndPausesWhereAsked(t *testing.T) {
 	c.mu.Unlock()
 	if took == nil || took.From != "open" || !slices.Equal(took.PauseAt, []string{"open"}) {
 		t.Errorf("the computer took %+v", took)
+	}
+}
+
+// TestASpokenClipReachesTheSessionsComputer checks that a message said as
+// a clip is passed to the session's computer as it was said.
+func TestASpokenClipReachesTheSessionsComputer(t *testing.T) {
+	c := startCommHead(t, false, false)
+	srv, computerID, workflowID := startWith(t, c)
+	_, got := do(t, srv, http.MethodPost, "/api/sessions", body(t, map[string]any{"computer": computerID, "workflow": workflowID, "mode": "as_recorded", "rows_csv": oneRow}))
+	id := decode[session](t, got).ID
+	said := bytes.Repeat([]byte{1, 2}, 50000)
+	if status, got := do(t, srv, http.MethodPost, "/api/sessions/"+id+"/steer", body(t, map[string]any{"action": "message", "clip": said})); status != http.StatusOK {
+		t.Fatalf("answered %d %s", status, got)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !bytes.Equal(c.clip, said) {
+		t.Errorf("the computer was given a clip of %d bytes, want %d", len(c.clip), len(said))
 	}
 }
 

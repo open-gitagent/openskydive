@@ -43,17 +43,22 @@ type playedHow struct {
 	Harness   string `json:"harness,omitempty"`
 }
 
-// howPlayed is how session s was played: a chat has no mode; a workflow's
-// session or a trial played as recorded, or with its agent stepping in,
-// named as its saved version names it.
+// howPlayed is how session s was played: a workflow's session or a trial
+// played as recorded, or with its agent stepping in, named as its saved
+// version names it. A chat has no mode, only its agent and harness: the
+// page sends a live agent what a person says as sound.
 func howPlayed(ctx context.Context, st keeper, s store.Session) (playedHow, error) {
+	chat := s.WorkflowID == "" && s.TrialOf == ""
 	switch {
-	case s.WorkflowID == "" && s.TrialOf == "":
+	case s.AgentID == "" && chat:
 		return playedHow{}, nil
 	case s.AgentID == "":
 		return playedHow{Mode: modeAsRecorded}, nil
 	}
 	how := playedHow{Mode: modeAgentStepsIn}
+	if chat {
+		how.Mode = ""
+	}
 	a, err := st.AgentVersion(ctx, s.AgentID, s.AgentVersion)
 	switch {
 	case errors.Is(err, store.ErrNotFound):

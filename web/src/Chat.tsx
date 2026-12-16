@@ -277,6 +277,7 @@ export function ChatView({
   events,
   stopping,
   onTell,
+  onSpeak,
   onStopTask,
   onEnd,
 }: {
@@ -284,6 +285,9 @@ export function ChatView({
   events: SessionEvent[];
   stopping: boolean;
   onTell: (text: string) => Promise<boolean>;
+  // onSpeak sends what a person said as a clip, for a live agent, whose
+  // model hears it itself; left out for any other agent.
+  onSpeak?: (clip: string) => Promise<boolean>;
   onStopTask: () => Promise<boolean>;
   onEnd: () => void;
 }) {
@@ -353,6 +357,15 @@ export function ChatView({
     return sent;
   }
 
+  // speak sends a clip of what the person said, and says so as send does.
+  async function speak(clip: string): Promise<boolean> {
+    const sent = !!onSpeak && (await onSpeak(clip));
+    if (sent) {
+      setNote(waiting ? "Heard as its next task." : "Heard: the agent takes it before its next action.");
+    }
+    return sent;
+  }
+
   return (
     <>
       <div
@@ -409,7 +422,7 @@ export function ChatView({
                 {stopping ? "Ending…" : "End chat"}
               </button>
             </div>
-            <Composer working={working} disabled={starting} onSend={send} onStop={stopTask} />
+            <Composer working={working} disabled={starting} onSend={send} onSpeak={onSpeak && speak} onStop={stopTask} />
           </>
         ) : (
           <>
@@ -485,16 +498,19 @@ function SaveChat({ session }: { session: Session }) {
 // microphone beside it sends what a person says as soon as it is heard,
 // so a task can be given without the keyboard; with that switched off, or
 // with words already in the box, what is said is added to the box, for
-// the person to read first.
+// the person to read first. With onSpeak, what is said at once goes as
+// sound, which a live agent's model hears itself.
 function Composer({
   working,
   disabled,
   onSend,
+  onSpeak,
   onStop,
 }: {
   working: boolean;
   disabled: boolean;
   onSend: (text: string) => Promise<boolean>;
+  onSpeak?: (clip: string) => Promise<boolean>;
   onStop: () => void;
 }) {
   const [text, setText] = useState("");
@@ -550,7 +566,7 @@ function Composer({
         maxLength={2000}
         disabled={disabled}
       />
-      <Speak disabled={disabled} onWords={heard} />
+      <Speak disabled={disabled} onWords={heard} onClip={atOnce && text.trim() === "" ? onSpeak : undefined} />
       <label className="faint small speak-at-once" title="Send what I say as soon as it is heard, without reading it first">
         <input
           type="checkbox"

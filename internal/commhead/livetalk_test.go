@@ -70,6 +70,8 @@ func (p *pretendLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			answer = map[string]any{"type": "session.updated"}
 		case "response.cancel":
 			answer = map[string]any{"type": "response.done", "response": map[string]any{"status": "cancelled"}}
+		case "input_audio_buffer.commit":
+			answer = map[string]any{"type": "conversation.item.input_audio_transcription.completed", "transcript": "Press Save, erp pin 4412-9."}
 		case "response.create":
 			if p.asked != nil {
 				p.asked()
@@ -111,7 +113,9 @@ type liveRig struct {
 	service *pretendLive
 	driver  *signInDriver
 	agent   *ownAgent
-	events  []protocol.Event
+	// mu guards events: a clip's words are written while a turn runs.
+	mu     sync.Mutex
+	events []protocol.Event
 }
 
 // newLiveRig makes one whose service replies with script.
@@ -125,6 +129,8 @@ func newLiveRig(t *testing.T, script []modelReply) *liveRig {
 			return protocol.Approval{Decision: protocol.DecisionRefuse}, nil
 		},
 		func(e protocol.Event) (protocol.Event, error) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
 			r.events = append(r.events, e)
 			return e, nil
 		})
@@ -192,6 +198,46 @@ func TestALiveChatKeepsOneConversationOpen(t *testing.T) {
 	}
 	if !slices.Equal(said, []string{"I typed the supplier.", "I searched for Payroll."}) || used != 4 {
 		t.Errorf("said %q over %d requests", said, used)
+	}
+}
+
+// TestASpokenClipIsHeardByTheModelItself checks a clip a person said in
+// a live chat: it goes to the service as sound, whole and closed, before
+// the answer is asked for, and the words the service wrote down are
+// written into the session's events for the person, a sealed value in
+// them hidden.
+func TestASpokenClipIsHeardByTheModelItself(t *testing.T) {
+	r := newLiveRig(t, []modelReply{{Say: "Saved."}})
+	clips := [][]byte{{1, 2, 3, 4}}
+	r.agent.clips = func() [][]byte {
+		said := clips
+		clips = nil
+		return said
+	}
+	outcome, why := r.agent.Chat(context.Background(), "(The person spoke.)", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if got := r.service.sent("input_audio_buffer.append"); !strings.Contains(got, `"audio":"AQIDBA=="`) || strings.Count(r.service.sent("input_audio_buffer.commit"), "commit") != 1 {
+		t.Errorf("the service was sent the sound %s", got)
+	}
+	heard := func() string {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for _, e := range r.events {
+			if e.Kind == protocol.KindPersonMessage {
+				return e.Text
+			}
+		}
+		return ""
+	}
+	for wait := 0; heard() == "" && wait < 100; wait++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := heard(); !strings.Contains(got, "Press Save") || strings.Contains(got, "4412-9") {
+		t.Errorf("the events say the person said %q", got)
 	}
 }
 

@@ -29,6 +29,35 @@ type liveTalk struct {
 	open *model.Live
 }
 
+// written writes each clip's words into the session's events once the
+// service has written them down, so the person reads what was heard. It
+// returns when the connection ends.
+func (t *liveTalk) written() {
+	for words := range t.open.Heard() {
+		if words = strings.TrimSpace(words); words == "" {
+			continue
+		}
+		if _, err := t.a.guard.Emit(protocol.Event{Kind: protocol.KindPersonMessage, Text: t.a.hide(words)}); err != nil {
+			t.a.lg.Printf("write what the person said: %v", err)
+		}
+	}
+}
+
+// hear gives the model the clips the person said since the agent last
+// asked, as sound: the model hears them itself, with no speech-to-text
+// first.
+func (t *liveTalk) hear(ctx context.Context) error {
+	if t.a.clips == nil {
+		return nil
+	}
+	for _, clip := range t.a.clips() {
+		if err := t.open.Hear(ctx, clip); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // end closes the connection.
 func (t *liveTalk) end() {
 	if err := t.open.Close(); err != nil {
@@ -41,7 +70,11 @@ func (t *liveTalk) turn(ctx context.Context, text string, row int, step string) 
 	a := t.a
 	var used protocol.Usage
 	defer a.spent(&used, row, step)
-	if err := t.open.Say(ctx, text); err != nil {
+	err := t.open.Say(ctx, text)
+	if err == nil {
+		err = t.hear(ctx)
+	}
+	if err != nil {
 		return "", errors.New(a.hide(err.Error()))
 	}
 	said := ""
@@ -93,6 +126,9 @@ func (t *liveTalk) respond(ctx context.Context) (model.Reply, error) {
 		if err := t.open.Say(ctx, "While you were answering, the person said: "+t.a.hide(strings.Join(t.a.told(), "\n"))+"\nDo as they say."); err != nil {
 			return model.Reply{}, err
 		}
+		if err := t.hear(ctx); err != nil {
+			return model.Reply{}, err
+		}
 	}
 }
 
@@ -121,15 +157,20 @@ func (t *liveTalk) cancelWhenTold(ctx context.Context, answered <-chan struct{})
 
 // give adds the answers of calls to the conversation, then the newest of
 // the pictures the tools gave: a result holds text alone, so a picture
-// follows as something the person shows.
+// follows as something the person shows. Clips the person said meanwhile
+// come last.
 func (t *liveTalk) give(ctx context.Context, calls []model.Call, answers []string, pictures []model.Image) error {
 	for i, call := range calls {
 		if err := t.open.Result(ctx, call.ID, answers[i]); err != nil {
 			return err
 		}
 	}
-	if len(pictures) == 0 {
-		return nil
+	if len(pictures) > 0 {
+		if err := t.open.Show(ctx, "The picture the tools gave last:", pictures[len(pictures)-1]); err != nil {
+			return err
+		}
 	}
-	return t.open.Show(ctx, "The picture the tools gave last:", pictures[len(pictures)-1])
+	// A tool's answer carries the note of what the person said meanwhile;
+	// the sound itself follows it.
+	return t.hear(ctx)
 }

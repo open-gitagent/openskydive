@@ -32,6 +32,9 @@ var (
 	ErrNoQuestion = errors.New("no approval with this id is waiting")
 	// ErrEnded is the error of steering a session that has ended.
 	ErrEnded = errors.New("the session has ended")
+	// ErrNoClips is the error of a clip of speech for an agent that reads
+	// typed words alone.
+	ErrNoClips = errors.New("this session's agent takes typed words, not speech as sound")
 	// ErrNoAction is the error of a way to steer that is not one.
 	ErrNoAction = errors.New("no such way to steer a session")
 	// ErrNoAgent is the error of a message to a session no agent listens
@@ -83,6 +86,36 @@ type Session struct {
 	// listen hides the sealed values in what a person tells the agent; nil
 	// until an agent listens, when a message is refused.
 	listen func(string) string
+	// hears is whether the agent takes a person's speech as sound; clips
+	// are the ones said to it, not yet heard.
+	hears bool
+	clips [][]byte
+}
+
+// spoke is the event of a person who said something to the agent as
+// sound: the words themselves follow once the model's service has
+// written them down.
+const spoke = "Spoke to the agent."
+
+// spokeNote is what the agent reads in place of the words of a clip.
+const spokeNote = "(The person spoke: their words are in a sound clip of this conversation.)"
+
+// TakeClips says the session's agent takes a person's speech as sound,
+// which Clips then gives it.
+func (s *Session) TakeClips() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hears = true
+}
+
+// Clips gives the clips a person said to the session's agent since it
+// last asked, in order, once each.
+func (s *Session) Clips() [][]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clips := s.clips
+	s.clips = nil
+	return clips
 }
 
 // Listen says an agent takes this session's steps and reads what a person
@@ -189,7 +222,9 @@ func (s *Session) Before(ctx context.Context, step string) (skipRow int, err err
 
 // steer takes a person's way to steer the session, a protocol Steer. A
 // message, its sealed values hidden, is written as an event and kept for
-// the agent; a session no agent listens to refuses it. A chat takes
+// the agent; a session no agent listens to refuses it. A message said as
+// a clip is kept as it is for an agent that takes clips, and refused for
+// one that does not; its event says only that the person spoke. A chat takes
 // messages and a stop of its task alone, and only a chat takes that stop:
 // a workflow's session is stopped whole.
 func (s *Session) steer(st protocol.Steer) error {
@@ -202,16 +237,26 @@ func (s *Session) steer(st protocol.Steer) error {
 	}
 	if st.Action == protocol.SteerMessage {
 		s.mu.Lock()
-		scrub := s.listen
+		scrub, hears := s.listen, s.hears
 		s.mu.Unlock()
-		if scrub == nil {
+		switch {
+		case scrub == nil:
 			return ErrNoAgent
+		case len(st.Clip) > 0 && !hears:
+			return ErrNoClips
 		}
-		words := scrub(st.Text)
-		if _, err := s.Emit(protocol.Event{Kind: protocol.KindPersonMessage, Text: words}); err != nil {
+		shown, words := spoke, spokeNote
+		if len(st.Clip) == 0 {
+			words = scrub(st.Text)
+			shown = words
+		}
+		if _, err := s.Emit(protocol.Event{Kind: protocol.KindPersonMessage, Text: shown}); err != nil {
 			return err
 		}
 		s.mu.Lock()
+		if len(st.Clip) > 0 {
+			s.clips = append(s.clips, st.Clip)
+		}
 		s.told = append(s.told, words)
 		s.mu.Unlock()
 		select {

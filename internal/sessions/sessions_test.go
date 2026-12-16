@@ -375,6 +375,55 @@ func TestARestartKeepsEndedSessionsAndClosesOnesCutShort(t *testing.T) {
 	}
 }
 
+// TestAClipIsKeptForAnAgentThatTakesClips checks a message said as a clip:
+// an agent that reads typed words alone refuses it; one that takes clips
+// is given it once, as it was said, with a note in its place among the
+// person's words, and the session's events say only that the person
+// spoke.
+func TestAClipIsKeptForAnAgentThatTakesClips(t *testing.T) {
+	step := make(chan struct{})
+	var got, again [][]byte
+	var told []string
+	c, _ := open(t, func(ctx context.Context, s *Session) (string, string) {
+		s.Listen(func(words string) string { return words })
+		step <- struct{}{}
+		<-step
+		s.TakeClips()
+		step <- struct{}{}
+		<-step
+		got, told, again = s.Clips(), s.Told(), s.Clips()
+		return protocol.OutcomeDone, "heard"
+	})
+	c.Start(sent("s1"))
+	said := protocol.Steer{Action: protocol.SteerMessage, Clip: []byte{1, 2, 3, 4}}
+	<-step
+	if err := c.Steer("s1", said); !errors.Is(err, ErrNoClips) {
+		t.Errorf("an agent that takes no clips was given one: %v", err)
+	}
+	step <- struct{}{}
+	<-step
+	if err := c.Steer("s1", said); err != nil {
+		t.Fatal(err)
+	}
+	step <- struct{}{}
+	events := ended(t, c, "s1")
+	if len(got) != 1 || !bytes.Equal(got[0], said.Clip) || again != nil {
+		t.Errorf("the agent was given the clips %v, then %v", got, again)
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "The person spoke") {
+		t.Errorf("the agent read %q in the clip's place", told)
+	}
+	var shown []string
+	for _, e := range events {
+		if e.Kind == protocol.KindPersonMessage {
+			shown = append(shown, e.Text)
+		}
+	}
+	if !slices.Equal(shown, []string{"Spoke to the agent."}) {
+		t.Errorf("the events say the person told it %q", shown)
+	}
+}
+
 // TestAPersonSteersTheRunningSession checks that a paused session waits at
 // its next step, writing when it paused and resumed; that a skip of a row
 // asked meanwhile is handed to the step once, with its row; that an action it does not
