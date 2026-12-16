@@ -17,12 +17,12 @@ import {
   type Setup,
   type Steer,
 } from "./api";
-import { toolTitle } from "./Chat";
 import { chatListens, chatWaits, useRun } from "./follow";
 import { go } from "./route";
 import { Approvals } from "./Session";
 import { fitAgent, usualAgent } from "./Setup";
-import { Speak } from "./Speak";
+import { Speak, type Hearing } from "./Speak";
+import { Activity, stepWords } from "./Activity";
 import { errorText, whyNoAgent } from "./ui";
 
 // spoken is what a chat shows in place of the words of a clip, until the
@@ -71,6 +71,10 @@ export function Talk() {
   const [error, setError] = useState("");
   const [run, setRun] = useState("");
   const [above, setAbove] = useState<Window | null>(null);
+  // What the microphone is doing, and what was just said, shown before
+  // the chat has it.
+  const [hearing, setHearing] = useState<Hearing>("idle");
+  const [heard, setHeard] = useState("");
   // The chat's id as soon as it is known, and its start while under way,
   // so two things said together start one chat.
   const chat = useRef("");
@@ -205,43 +209,59 @@ export function Talk() {
     setAbove(w);
   }
 
-  const said = lastOf(events, "person_message", (e) => e.text !== spoken);
-  const answer = lastOf(events, "message");
   const stopped = events.at(-1)?.kind === "agent_waiting" ? lastOf(events.slice(-4), "task_stopped") : undefined;
   const doing = lastOf(events, "tool_call");
-  const status = blocked
+  const answered = lastOf(events, "tool_result");
+  const now = blocked
     ? ""
-    : run && !listens
-      ? "Starting the agent…"
-      : working
-        ? doing && (!answer || doing.id > answer.id)
-          ? `${toolTitle(doing.tool ?? "")}…`
-          : "Working… say something new to change the task."
-        : setup.keys.openai
-          ? "Click the orb or tap Fn twice, then say what to do. It acts when you pause."
-          : "Type what the agent should do. Voice needs an OpenAI key.";
+    : hearing === "hearing"
+      ? "Hearing you…"
+      : hearing === "sending"
+        ? "Got it. Writing down what you said…"
+        : run && !listens
+          ? "Starting the agent…"
+          : working
+            ? doing && (!answered || doing.id > answered.id) && doing.decision !== "refuse"
+              ? `${stepWords(doing.tool ?? "", doing.input)}…`
+              : "Working out the next step…"
+            : hearing === "listening"
+              ? "Listening. Say what to do."
+              : stopped
+                ? "Stopped. Say or type what to do next."
+                : setup.keys.openai
+                  ? "Click the orb or tap Fn twice, then say what to do."
+                  : "Type what the agent should do. Voice needs an OpenAI key.";
+
+  // say sends what was heard, shown at once so the person sees they were
+  // heard while the chat takes it.
+  async function say(words: string) {
+    setHeard(words);
+    await tell({ action: "message", text: words });
+    setHeard("");
+  }
 
   const screen = (
-    <div className={above ? "talk on-top" : "talk"}>
-      <Speak
-        orb
-        busy={working}
-        disabled={!!blocked}
-        onWords={(words) => tell({ action: "message", text: words })}
-        onClip={live ? (clip) => tell({ action: "message", clip }) : undefined}
-      />
-      <p className="talk-status quiet" role="status">
-        {status}
-      </p>
-      {said && <p className="talk-said quiet small">You: {said.text}</p>}
-      {answer && (!said || answer.id > said.id) && <p className="talk-answer">{answer.text}</p>}
-      {stopped && <p className="quiet small">Stopped: {stopped.text || "the task was stopped"}.</p>}
+    <div className={`talk ${above ? "on-top" : ""} ${working ? "at-work" : ""}`}>
+      <div className="talk-head">
+        <Speak
+          orb
+          busy={working}
+          disabled={!!blocked}
+          onWords={say}
+          onClip={live ? (clip) => tell({ action: "message", clip }) : undefined}
+          onHearing={setHearing}
+        />
+        <p className={`talk-now ${hearing}`} role="status">
+          {now}
+        </p>
+      </div>
+      <Activity events={events} spoken={spoken} working={working} heard={heard} />
       {run && <Approvals id={run} events={events} />}
       <form className="talk-type" onSubmit={send}>
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Or type it: open Slack and say I am running ten minutes late"
+          placeholder="Type a task, or click the orb and say it"
           maxLength={2000}
           disabled={!!blocked}
           autoFocus

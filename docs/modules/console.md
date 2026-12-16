@@ -175,9 +175,17 @@ of another site and does not redraw in another face.
   `operator`, asking before it sends or saves, its model given the screen
   as it works; what is said later goes to that chat and changes the task.
   With a key the agent is set to GPT or Claude in Comm Head's own loop:
-  one loop, the words heard sent to it at each pause. Under the orb are the person's last
-  words, the agent's last words or its action under way, any approval it
-  asks for, Stop, End chat and Details, which opens the chat's full
+  one loop, the words heard sent to it at each pause. Beside the orb one
+  line says what is happening now: hearing the person, writing down what
+  they said, starting the agent, the step under way, or working out the
+  next step, so the screen never sits still while something is going on.
+  Under it is the list of what happened (`web/src/Activity.tsx`): what
+  the person said, shown as soon as it is heard, each step the agent took
+  in plain words ("Clicking at 310, 970", "Typing ...") with a mark for
+  under way, done or failed and its reason when it gave one, and what the
+  agent said. While the model is choosing, the last line counts the
+  seconds. Then any approval it asks for, the line to type on, Stop, End
+  chat and Details, which opens the chat's full
   screen. A chat already going on the computer is taken up, and one that
   ended is left. Keep on top moves the screen into a small window that
   stays above other programs, where the browser has one; in the Mac app
@@ -668,7 +676,7 @@ browser that types check against the API.
 | `web/src/App.tsx`, `web/src/route.ts`, `web/src/Icon.tsx`, `web/src/Jump.tsx` | The frame (the sections, the top bar, the theme, the fold), the screen the hash names, the token form; the icons; the jump list |
 | `internal/console/setup.go`, `web/src/Setup.tsx` | The key file, `GET /api/setup` and `PUT /api/setup/keys/{id}`; the Setup screen |
 | `internal/console/permissions.go` | The pass-through of a computer's permissions |
-| `web/src/Talk.tsx` | The Talk screen |
+| `web/src/Talk.tsx`, `web/src/Activity.tsx` | The Talk screen; its list of what was said and done |
 | `web/src/Overview.tsx` | The overview's greeting, insight cards, figures, chart, running and recent runs, computers |
 | `web/src/Chat.tsx`, `web/src/Reply.tsx` | Ask the agent, a chat run as a conversation, and the box that tells the agent something; an agent's reply, its markdown read |
 | `web/src/Vault.tsx`, `web/src/Audit.tsx` | The vault settings of each computer; the audit log |

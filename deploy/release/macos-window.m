@@ -35,6 +35,7 @@ static NSString *const commhead = @"127.0.0.1:47880";
 @property WKWebView *page;
 @property NSTask *services;
 @property NSString *home;
+@property id<NSObject> atWork;
 @end
 
 @implementation App
@@ -70,6 +71,11 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[NSApp activateIgnoringOtherApps:YES];
 
 	[self say:@"Starting OpenSkydive…"];
+	// The page reads the microphone on a timer, which macOS slows for an
+	// app that is not in front, as this one is while its island shows:
+	// what a person said was then heard late, or not at all.
+	self.atWork = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical
+	                                                           reason:@"listening for what the person says"];
 	[self askForGrants];
 	[self startServices];
 	[self showWhenStarted:0];

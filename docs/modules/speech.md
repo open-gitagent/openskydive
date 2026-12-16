@@ -46,14 +46,26 @@ setting:
 | `CONSOLE_OPENAI_KEY` | The OpenAI connector's key (the model note), which the speech service takes too, at `CONSOLE_OPENAI_URL`. Without it the Console runs, and the route answers `503`, saying to set it |
 
 **The page**: `Speak` (`web/src/Speak.tsx`), the microphone button beside a
-chat's message box. One click starts listening, the next stops. While it
-listens, each thing said is sent when the person has been quiet for 1.2
-seconds after it, and the microphone goes on listening for the next, so
-nobody waits for a click to be heard; a recording in which nobody spoke
-is dropped. A sound is speech once it was louder than the room's own
-noise for 0.3 seconds, and for 0.6 seconds while the agent works, as
-what is sent then stops what the agent is doing: a key, a click or a
-cough is shorter. The words are added to what the box holds, or the clip goes
+chat's message box and the orb of the Talk screen. One click starts
+listening, the next stops. While it listens, each thing said is sent when
+the person has been quiet for 0.8 seconds after it, or has spoken for 15
+seconds without a pause, and the microphone goes on listening for the
+next, so nobody waits for a click to be heard; a recording in which
+nobody spoke is dropped.
+
+A sound is speech once it was three times louder than the room's own
+noise for 0.2 seconds, and for 0.4 seconds while the agent works, as what
+is sent then stops what the agent is doing: a key, a click or a cough is
+shorter. Once speech began, a sound 1.8 times louder than the room keeps
+it going, so a soft end of a sentence is not cut off. The room's noise is
+followed all the time, quickly down and slowly up, so a fan that starts
+does not shut the microphone and a voice does not count as the room.
+
+The button tells its owner what it is doing (`onHearing`: idle,
+listening, hearing, sending), which the Talk screen shows in words, and
+it swells with the loudness it hears. What is sent is cut to begin just
+before the speech and sent as WAV, so the quiet before it is not read as
+words. The words are added to what the box holds, or the clip goes
 straight to a live agent. It is not shown in a browser that cannot
 record, which is any page loaded over http from another computer.
 

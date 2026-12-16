@@ -238,7 +238,7 @@ function oneLine(input: Record<string, unknown> | undefined): string {
 //
 // A very long answer is kept cut short, and is then no longer JSON: it is
 // done unless it still holds an isError that is true.
-function answerState(result: string): "done" | "refused" | "failed" {
+export function answerState(result: string): "done" | "refused" | "failed" {
   if (result.startsWith("failed: refused by the guard")) {
     return "refused";
   }

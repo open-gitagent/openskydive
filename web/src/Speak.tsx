@@ -17,48 +17,92 @@ const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevic
 const clipRate = 24000;
 const clipSeconds = 30;
 
-// loud is the least loudness, from 0 to 1, above which the person is
-// taken to be speaking, and quietFor how many milliseconds of quiet end
-// what they were saying.
-const loud = 0.02;
-const quietFor = 1200;
+// How the microphone tells speech from the room, looking at its loudness
+// (0 to 1) ten times a second.
+//
+// The room's own noise is followed all the time: at once when it falls,
+// slowly when it rises, so a fan that starts stops counting as speech in
+// some seconds, and a voice, which comes and goes, does not. Speech
+// begins above startOver times the room, and goes on while above
+// keepOver times it, as a voice dips between its words; leastStart and
+// leastKeep are the least either may be, for a room with no noise at all.
+const startOver = 3;
+const keepOver = 1.8;
+const leastStart = 0.008;
+const leastKeep = 0.005;
 
-// A sound is speech once it was loud for this many looks, a tenth of a
-// second each: a key, a click or a cough is shorter. While the agent
-// works it takes more, as what is sent then stops what the agent is
-// doing.
-const looksForSpeech = 3;
-const looksToInterrupt = 6;
+// A sound is speech once it was loud for this many looks: a key, a click
+// or a cough is shorter. While the agent works it takes more, as what is
+// sent then stops what the agent is doing. quietFor milliseconds of quiet
+// end what the person was saying, and longestSaid seconds end it in any
+// case, so a room that never falls quiet is still heard.
+const looksForSpeech = 2;
+const looksToInterrupt = 4;
+const quietFor = 800;
+const longestSaid = 15;
 
-// clipOf turns a recording into the clip a live agent's model hears: one
-// channel of 16-bit samples, clipRate a second, the low byte first, in
-// base64. The first skip seconds, in which nobody spoke, are left out. It
-// gives "" for a recording longer than a session takes.
-async function clipOf(recording: Blob, skip: number): Promise<string> {
+// Hearing is what the microphone is doing: off, waiting for speech,
+// hearing it, or turning what was said into words.
+export type Hearing = "idle" | "listening" | "hearing" | "sending";
+
+// pcmOf is what was said in a recording as plain samples: one channel of
+// 16-bit samples, clipRate a second, the low byte first. The first skip
+// seconds, in which nobody spoke, are left out: a speech service given
+// half a minute of the room before the words makes words up.
+async function pcmOf(recording: Blob, skip: number): Promise<Uint8Array<ArrayBuffer>> {
   const audio = new AudioContext();
   try {
     const heard = await audio.decodeAudioData(await recording.arrayBuffer());
-    const length = heard.duration - skip;
-    if (length > clipSeconds) {
-      return "";
-    }
-    const again = new OfflineAudioContext(1, Math.max(1, Math.ceil(length * clipRate)), clipRate);
+    const from = Math.min(skip, Math.max(0, heard.duration - 0.1));
+    const again = new OfflineAudioContext(1, Math.max(1, Math.ceil((heard.duration - from) * clipRate)), clipRate);
     const source = again.createBufferSource();
     source.buffer = heard;
     source.connect(again.destination);
-    source.start(0, skip);
+    source.start(0, from);
     const samples = (await again.startRendering()).getChannelData(0);
-    const bytes = new Uint8Array(samples.length * 2);
+    const bytes = new Uint8Array(new ArrayBuffer(samples.length * 2));
     const view = new DataView(bytes.buffer);
     samples.forEach((v, i) => view.setInt16(i * 2, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true));
-    let text = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(text);
+    return bytes;
   } finally {
     audio.close();
   }
+}
+
+// clipOf turns a recording into the clip a live agent's model hears: the
+// samples of pcmOf in base64. It gives "" for a recording longer than a
+// session takes.
+async function clipOf(recording: Blob, skip: number): Promise<string> {
+  const bytes = await pcmOf(recording, skip);
+  if (bytes.length > clipSeconds * clipRate * 2) {
+    return "";
+  }
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
+}
+
+// wavOf turns a recording into a WAV file of what was said, for the
+// speech service: the samples of pcmOf under a WAV's 44-byte header.
+async function wavOf(recording: Blob, skip: number): Promise<Blob> {
+  const bytes = await pcmOf(recording, skip);
+  const head = new DataView(new ArrayBuffer(44));
+  const put = (at: number, word: string) => [...word].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  put(0, "RIFF");
+  head.setUint32(4, 36 + bytes.length, true);
+  put(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true); // plain samples
+  head.setUint16(22, 1, true); // one channel
+  head.setUint32(24, clipRate, true);
+  head.setUint32(28, clipRate * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  put(36, "data");
+  head.setUint32(40, bytes.length, true);
+  return new Blob([head, bytes], { type: "audio/wav" });
 }
 
 // beep sounds a short tone, so a person who starts or stops listening
@@ -94,20 +138,32 @@ export function Speak({
   onClip,
   orb,
   busy,
+  onHearing,
 }: {
   disabled: boolean;
   onWords: (words: string) => void;
   onClip?: (clip: string) => Promise<boolean>;
   orb?: boolean;
   busy?: boolean;
+  onHearing?: (now: Hearing) => void;
 }) {
-  const [state, setState] = useState<"idle" | "listening">("idle");
+  const [state, setHearing] = useState<Hearing>("idle");
+  // The orb, which swells with the voice: a person sees at once that the
+  // microphone hears them.
+  const button = useRef<HTMLButtonElement>(null);
+  // setState keeps what the microphone is doing, and tells the page.
+  const setState = (now: Hearing) => {
+    setHearing(now);
+    given.current.onHearing?.(now);
+  };
   const [problem, setProblem] = useState("");
   // hush ends the listening under way; null while not listening.
   const hush = useRef<(() => void) | null>(null);
+  // sending counts the things said that are being turned into words.
+  const sending = useRef(0);
   // The newest of what the page gave, for a recording that ends later.
-  const given = useRef({ onWords, onClip, busy });
-  given.current = { onWords, onClip, busy };
+  const given = useRef({ onWords, onClip, busy, onHearing });
+  given.current = { onWords, onClip, busy, onHearing };
 
   // A person who leaves the chat while speaking is no longer heard, and
   // what they said last goes nowhere.
@@ -124,9 +180,12 @@ export function Speak({
         return;
       }
     }
+    sending.current++;
+    setState("sending");
     try {
-      const words = await hearSpeech(recording);
+      const words = await hearSpeech(await wavOf(recording, skip).catch(() => recording));
       if (words) {
+        setProblem("");
         onWords(words);
       } else {
         setProblem("No words were heard");
@@ -134,17 +193,16 @@ export function Speak({
     } catch (err) {
       setProblem(errorText(err));
     }
+    if (--sending.current === 0) {
+      setState(hush.current ? "listening" : "idle");
+    }
   }
 
   // listen asks the browser for the microphone and listens until
   // stopped. Each thing said is sent when the person has been quiet for
   // quietFor after it, and the microphone goes on listening for the next.
-  //
-  // The microphone's loudness is looked at ten times a second. It is
-  // loud when above loud and above three times the room's own noise,
-  // which is followed while nobody speaks; loud for long enough, it is
-  // speech. A recording in which nobody spoke is dropped, and begun again
-  // every clipSeconds so that none grows long.
+  // A recording in which nobody spoke is dropped, and begun again every
+  // clipSeconds, between sounds, so that none grows long.
   async function listen() {
     setProblem("");
     let stream: MediaStream;
@@ -189,6 +247,7 @@ export function Speak({
           release();
         } else {
           record();
+          setState(sending.current > 0 ? "sending" : "listening");
         }
         if (heard) {
           said(new Blob(parts, { type: mine.mimeType }), skip);
@@ -204,21 +263,27 @@ export function Speak({
       meter.getFloatTimeDomainData(samples);
       const now = Date.now();
       const level = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
-      if (level > Math.max(loud, room * 3)) {
+      const isLoud = level > (loudLooks > 0 ? Math.max(leastKeep, room * keepOver) : Math.max(leastStart, room * startOver));
+      const rise = isLoud ? 0.005 : 0.05;
+      room = level < room ? room * 0.8 + level * 0.2 : room * (1 - rise) + level * rise;
+      button.current?.style.setProperty("--voice", String(Math.min(1, level * 12)));
+      if (isLoud) {
         if (loudLooks === 0) {
           first = now;
         }
         loudLooks++;
         quietSince = now;
-        spoke = spoke || loudLooks >= (given.current.busy ? looksToInterrupt : looksForSpeech);
-      } else {
-        room = room * 0.95 + level * 0.05;
-        // A short sound followed by quiet was no speech.
-        if (!spoke && now - quietSince > quietFor) {
-          loudLooks = 0;
+        if (!spoke && loudLooks >= (given.current.busy ? looksToInterrupt : looksForSpeech)) {
+          spoke = true;
+          setState("hearing");
         }
+      } else if (!spoke && now - quietSince > quietFor) {
+        // A short sound followed by quiet was no speech.
+        loudLooks = 0;
       }
-      const ended = spoke ? now - quietSince > quietFor : now - began > clipSeconds * 1000;
+      const ended = spoke
+        ? now - quietSince > quietFor || now - first > longestSaid * 1000
+        : loudLooks === 0 && now - began > clipSeconds * 1000;
       if (ended && rec.state === "recording") {
         rec.stop();
       }
@@ -270,7 +335,7 @@ export function Speak({
   // The computer's talk key starts listening and stops it, each with a
   // tone; a start while listening, or a stop while not, does nothing.
   const listens = useRef(false);
-  listens.current = state === "listening";
+  listens.current = state !== "idle";
   useEffect(() => {
     if (!canRecord) {
       return;
@@ -292,19 +357,20 @@ export function Speak({
   return (
     <>
       <button
+        ref={button}
         type="button"
-        className={orb ? `orb ${state === "listening" ? "listening" : busy ? "working" : ""}` : state === "listening" ? "small primary" : "small quiet"}
+        className={orb ? `orb ${state === "idle" ? (busy ? "working" : "") : `${state}${busy ? " working" : ""}`}` : state !== "idle" ? "small primary" : "small quiet"}
         onClick={toggle}
         disabled={disabled}
-        aria-pressed={state === "listening"}
-        aria-label={state === "listening" ? "Stop listening" : "Speak a message"}
+        aria-pressed={state !== "idle"}
+        aria-label={state !== "idle" ? "Stop listening" : "Speak a message"}
         title={
-          state === "listening"
+          state !== "idle"
             ? "Listening: what you say is sent when you pause. Click or press Ctrl+Shift+Space to stop"
             : "Speak a message (Ctrl+Shift+Space)"
         }
       >
-        <Icon name={state === "listening" ? "stop" : "mic"} />
+        <Icon name="mic" />
       </button>
       {problem && (
         <span className="speak-problem bad-text small" role="status">
