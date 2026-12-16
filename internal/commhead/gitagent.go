@@ -192,7 +192,7 @@ func (a *gitagent) turn(ctx context.Context, tk *talk, text string, row int, ste
 		}
 		switch {
 		case m.Type == "callback_request" && m.Kind == "tool":
-			ans, stopped, err := a.stopped(m.Name)
+			ans, stopped, err := a.stopped(ctx, m.Name)
 			switch {
 			case err != nil:
 				return "", false, err

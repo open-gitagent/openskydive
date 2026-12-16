@@ -210,10 +210,8 @@ type agentSession struct {
 	// sinceInput is how long ago the mouse or keyboard was last used; nil
 	// outside a chat. acted is when the agent's last tool call ended, or
 	// its task began, as nanoseconds: input after it is the person's.
-	// began is when its task began, as nanoseconds.
 	sinceInput func() (time.Duration, bool)
 	acted      int64
-	began      int64
 }
 
 // inputMargin is how long after an action of the agent's the mouse and
@@ -221,29 +219,66 @@ type agentSession struct {
 // variable, so a test can shorten it.
 var inputMargin = 300 * time.Millisecond
 
-// handOver is how long after a person gave a task their mouse and
-// keyboard are still part of giving it. A person at the computer itself
-// clicks the microphone or presses Enter to give the task, and their hand
-// is still on the mouse a moment later: that is not taking the computer
-// back. A variable, so a test can change it.
-var handOver = 3 * time.Second
+// How the agent gives way to a person at the computer. Variables, so a
+// test can shorten them.
+var (
+	// handsOff is how long the mouse and keyboard must be still before
+	// the agent acts again.
+	handsOff = 1500 * time.Millisecond
+	// handBack is how long the agent waits for that: a person who uses
+	// the computer that long has taken it back.
+	handBack = 30 * time.Second
+	// handsEvery is how often it looks while it waits.
+	handsEvery = 100 * time.Millisecond
+	// handsSaid is how long it waits before it says that it does.
+	handsSaid = 3 * time.Second
+)
 
-// touched reports whether the person used the mouse or keyboard since the
-// agent's last action, and after the time they took to hand the task
-// over, which takes the computer back from it.
-func (c *agentSession) touched() bool {
+// inUse reports whether the person's hands are on the mouse or keyboard
+// now: they used one within handsOff, and after the agent's last action,
+// or the task's start, so what they did to give the task is not counted.
+func (c *agentSession) inUse() bool {
 	if c.sinceInput == nil {
 		return false
 	}
 	ago, ok := c.sinceInput()
-	if !ok {
+	if !ok || ago >= handsOff {
 		return false
 	}
-	theirs := time.Unix(0, atomic.LoadInt64(&c.acted)).Add(inputMargin)
-	if given := time.Unix(0, atomic.LoadInt64(&c.began)).Add(handOver); given.After(theirs) {
-		theirs = given
+	return time.Now().Add(-ago).After(time.Unix(0, atomic.LoadInt64(&c.acted)).Add(inputMargin))
+}
+
+// yield waits while the person uses the mouse or keyboard, so the agent
+// never acts under their hands, and goes on once they are still.
+//
+// A person at the computer itself scrolls the chat, clicks its microphone
+// and looks at other windows while the agent works, so their input alone
+// ends no task. taken is true when they kept at it for handBack: the
+// computer is theirs again. asked is true when they asked for the task to
+// stop meanwhile. A wait of handsSaid or more is said in the chat.
+func (c *agentSession) yield(ctx context.Context) (taken, asked bool) {
+	said := false
+	for began := time.Now(); c.inUse(); {
+		waited := time.Since(began)
+		if waited >= handBack {
+			return true, false
+		}
+		if waited >= handsSaid && !said {
+			said = true
+			if _, err := c.guard.Emit(protocol.Event{Kind: protocol.KindMessage, Text: "I'll go on once your hands are off the mouse and keyboard."}); err != nil {
+				c.lg.Printf("say that the agent waits for the person: %v", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false, false // the call that follows says the session ended
+		case <-time.After(handsEvery):
+		}
+		if c.stopAsked != nil && c.stopAsked() {
+			return false, true
+		}
 	}
-	return time.Now().Add(-ago).After(theirs)
+	return false, false
 }
 
 // hide is text as it may leave the computer: scrubbed by the guard, which
@@ -270,18 +305,23 @@ func (c *agentSession) task(t runner.Task) string {
 // told it for the task it no longer does is left unread, so it never
 // starts as a task of its own.
 //
-// In a chat, a person who uses the mouse or keyboard stops the task the
-// same way: the computer is theirs again. What they told the agent
-// meanwhile is then its next task.
-func (c *agentSession) stopped(tool string) (toolAnswer, bool, error) {
+// In a chat, the call waits while a person uses the mouse or keyboard
+// (yield). One who keeps using them stops the task the same way: the
+// computer is theirs again. What they told the agent meanwhile is then
+// its next task.
+func (c *agentSession) stopped(ctx context.Context, tool string) (toolAnswer, bool, error) {
 	asked := c.stopAsked != nil && c.stopAsked()
-	if !asked && !c.touched() {
+	taken := false
+	if !asked {
+		taken, asked = c.yield(ctx)
+	}
+	if !asked && !taken {
 		return toolAnswer{}, false, nil
 	}
 	e := protocol.Event{Kind: protocol.KindTaskStopped, Tool: tool}
 	switch {
-	case !asked:
-		e.Text = "you used the mouse or keyboard, so the computer is yours again"
+	case taken:
+		e.Text = "you kept using the mouse or keyboard, so the computer is yours again"
 	case c.told != nil && len(c.told()) > 0:
 		e.Text = "what the person told it since its last action was left unread"
 	}
@@ -317,7 +357,7 @@ func (c *agentSession) answerCalls(ctx context.Context, calls []model.Call) (ans
 	for _, call := range calls {
 		ans := toolAnswer{text: "Not made: a person stopped this task.", failed: true}
 		if !stopped {
-			if ans, stopped, err = c.stopped(call.Name); err != nil {
+			if ans, stopped, err = c.stopped(ctx, call.Name); err != nil {
 				return nil, nil, true, err
 			}
 			if !stopped {
@@ -371,7 +411,6 @@ func (c *agentSession) chatLoop(ctx context.Context, stop context.CancelCauseFun
 		c.steps = did{on: true, chat: true, scrub: c.hide}
 		end := c.limitTurn(stop)
 		atomic.StoreInt64(&c.acted, time.Now().UnixNano())
-		atomic.StoreInt64(&c.began, time.Now().UnixNano())
 		err := turn(ctx, text)
 		end()
 		c.writeDid()

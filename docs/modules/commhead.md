@@ -89,22 +89,24 @@ one open connection to a real-time model, kept for the whole chat (ADR
 0019): it is told the same rules, and to act at once without saying first
 what it will do.
 
-**A chat hands the computer back at a touch.** Before each of the agent's
-tool calls in a chat, Comm Head asks the system how long ago the mouse or
-keyboard was last used (`input_darwin.go`, `input_windows.go`; Linux does
-not ask yet). Input later than 300 ms after the agent's own last action
-is the person's: the call is not made, a `task_stopped` event says the
-person used the mouse or keyboard, and the turn ends as a person's stop
-ends it. What they typed for the agent meanwhile is its next task. The
-system does not tell a person's input from the driver's, which is why the
-agent's last action is the mark; a workflow's session is not stopped this
-way. Input in the first three seconds after a task was given is no touch
-either (`handOver`): a person at the computer itself clicks the
-microphone or presses Enter to give the task, and their hand is still on
-the mouse a moment later.
+**In a chat the agent waits for the person's hands.** Before each of the
+agent's tool calls in a chat, Comm Head asks the system how long ago the
+mouse or keyboard was last used (`input_darwin.go`, `input_windows.go`;
+Linux does not ask yet). Input later than 300 ms after the agent's own
+last action is the person's, and while it is newer than 1.5 s the call
+waits (`yield`): the agent never acts under the person's hands, and goes
+on once they are still. A wait of three seconds is said in the chat. A
+person at the computer itself scrolls the chat, clicks its microphone and
+looks at other windows while the agent works, so their input alone ends
+no task. Only one who keeps using the computer for 30 seconds has it
+back: the call is not made, a `task_stopped` event says so, and the turn
+ends as a person's stop ends it. A stop asked for during the wait stops
+the task at once. The system does not tell a person's input from the
+driver's, which is why the agent's last action is the mark; a workflow's
+session does not wait this way.
 On macOS a touch is a key, a mouse button or the scroll wheel: moving the
-mouse alone takes nothing back, so a hand resting on it while the agent
-works stops no task. Windows counts a move too, as its system does not
+mouse alone makes the agent wait for nothing, so a hand resting on it
+slows no task. Windows counts a move too, as its system does not
 say which it was.
 
 **The talk key starts and stops listening.** On macOS, Fn tapped twice in

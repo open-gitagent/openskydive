@@ -363,61 +363,43 @@ func TestAPersonStopsTheAgentsTaskInItsOwnLoop(t *testing.T) {
 	}
 }
 
-// TestAPersonsTouchTakesTheComputerBack checks that in a chat the agent's
-// task stops when the person uses the mouse or keyboard after its last
-// action: the next call is not made, a task_stopped event says why, and
-// input from before the task began stops nothing.
-func TestAPersonsTouchTakesTheComputerBack(t *testing.T) {
-	margin, given := inputMargin, handOver
-	inputMargin, handOver = 0, 0
-	defer func() { inputMargin, handOver = margin, given }()
+// handsRig is a chat whose agent types "one", then "two", with the
+// person's hands on the mouse or keyboard, as used says, from the first
+// value typed on. The waits are shortened to milliseconds.
+func handsRig(t *testing.T, used func(checks int) bool) *modelRig {
+	t.Helper()
+	margin, off, back, every := inputMargin, handsOff, handBack, handsEvery
+	inputMargin, handsOff, handBack, handsEvery = 0, time.Second, 60*time.Millisecond, 2*time.Millisecond
+	t.Cleanup(func() { inputMargin, handsOff, handBack, handsEvery = margin, off, back, every })
 	r := newModelRig(t, []modelReply{
 		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"one"}`},
 		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"two"}`},
-		{Say: "I stopped."},
+		{Say: "Typed."},
 	})
 	r.agent.stopAsked = func() bool { return false }
-	// The person's last input was an hour ago until the first call is
-	// made, and just now after it.
+	checks := 0
 	r.agent.sinceInput = func() (time.Duration, bool) {
 		r.driver.mu.Lock()
 		defer r.driver.mu.Unlock()
-		if len(r.driver.filled) == 0 {
+		if len(r.driver.filled) != 1 {
 			return time.Hour, true
 		}
-		return 0, true
+		checks++
+		if used(checks) {
+			return 0, true
+		}
+		return time.Hour, true
 	}
-	outcome, why := r.agent.Chat(context.Background(), "Type one, then two.", func(context.Context) ([]string, error) {
-		return nil, context.DeadlineExceeded
-	})
-	if outcome != protocol.OutcomeDone {
-		t.Fatalf("the chat ended %s: %s", outcome, why)
-	}
-	if !slices.Equal(r.driver.filled, []string{"one"}) {
-		t.Errorf("the driver typed %q, want the first value alone", r.driver.filled)
-	}
-	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
-		return e.Kind == protocol.KindTaskStopped && strings.Contains(e.Text, "you used the mouse or keyboard")
-	}) {
-		t.Errorf("no event says the person took the computer back: %+v", r.events)
-	}
+	return r
 }
 
-// TestGivingATaskIsNotTakingTheComputerBack checks that the mouse and
-// keyboard a person uses while they hand a task over, as a click on the
-// microphone and the hand still on the mouse after it, stop nothing: the
-// task is played to its end.
-func TestGivingATaskIsNotTakingTheComputerBack(t *testing.T) {
-	margin, given := inputMargin, handOver
-	inputMargin, handOver = 0, time.Hour
-	defer func() { inputMargin, handOver = margin, given }()
-	r := newModelRig(t, []modelReply{
-		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"one"}`},
-		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"two"}`},
-		{Say: "Both typed."},
-	})
-	r.agent.stopAsked = func() bool { return false }
-	r.agent.sinceInput = func() (time.Duration, bool) { return 0, true }
+// TestTheAgentWaitsWhileThePersonUsesTheComputer checks that in a chat a
+// person's click, key or scroll does not end the agent's task: the agent
+// waits while their hands are on the mouse or keyboard, and goes on with
+// its next action once they are still. A person at the computer itself
+// scrolls the chat and clicks its microphone while the agent works.
+func TestTheAgentWaitsWhileThePersonUsesTheComputer(t *testing.T) {
+	r := handsRig(t, func(checks int) bool { return checks <= 5 })
 	outcome, why := r.agent.Chat(context.Background(), "Type one, then two.", func(context.Context) ([]string, error) {
 		return nil, context.DeadlineExceeded
 	})
@@ -429,6 +411,28 @@ func TestGivingATaskIsNotTakingTheComputerBack(t *testing.T) {
 	}
 	if slices.ContainsFunc(r.events, func(e protocol.Event) bool { return e.Kind == protocol.KindTaskStopped }) {
 		t.Errorf("the task was stopped: %+v", r.events)
+	}
+}
+
+// TestAPersonWhoKeepsTheComputerTakesItBack checks that a person who goes
+// on using the mouse or keyboard for as long as the agent waits has the
+// computer back: the next call is not made, and a task_stopped event says
+// why.
+func TestAPersonWhoKeepsTheComputerTakesItBack(t *testing.T) {
+	r := handsRig(t, func(int) bool { return true })
+	outcome, why := r.agent.Chat(context.Background(), "Type one, then two.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if !slices.Equal(r.driver.filled, []string{"one"}) {
+		t.Errorf("the driver typed %q, want the first value alone", r.driver.filled)
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
+		return e.Kind == protocol.KindTaskStopped && strings.Contains(e.Text, "you kept using the mouse or keyboard")
+	}) {
+		t.Errorf("no event says the person took the computer back: %+v", r.events)
 	}
 }
 
