@@ -571,6 +571,7 @@ func TestAnInstantCommandIsDoneWithoutTheModel(t *testing.T) {
 func TestOnlyWordsThatAreAnInstantCommandAreDoneAtOnce(t *testing.T) {
 	for words, want := range map[string]bool{
 		"New tab.": true, "please scroll down": true, "Can you reload the page?": true, "Go back, please.": true,
+		"Go to the previous tab.": true, "Switch to the next tab": true, "Go to the shop.": false,
 		"Open a new tab and search for shoes.": false, "back": false, "regard.": false, "": false,
 	} {
 		if _, got := instantOf(words); got != want {

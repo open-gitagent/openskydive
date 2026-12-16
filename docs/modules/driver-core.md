@@ -139,7 +139,10 @@ A value the driver does not know is refused when it starts, never guessed.
   except a plain Enter in a search box (the role, or "search" or "find"
   in its name, as a browser's "Address and search bar"), which looks
   something up and sends nothing; Enter aimed at a window alone is judged
-  by the field with the keyboard focus in it; and
+  by the field with the keyboard focus in it, read at its place on the
+  screen or, where another window lies over that place (OpenSkydive's own
+  panel over a browser's address bar), the field the window's own read
+  marks focused; and
   except a plain Enter in an app's multi-line editor (an editable
   `document`, as Notepad's "Text editor", or an editable `textbox` marked
   `multiline`), where Enter starts a new line, unless it is in a browser's
@@ -151,7 +154,9 @@ A value the driver does not know is refused when it starts, never guessed.
   keys, typing or paste aimed at a submit control, since the driver may
   click that control to give it the focus. Any action may carry `expect` (fields and the
   values or checked states they must show); the driver reads them again just
-  before acting and refuses, with nothing done, if one differs. Without
+  before acting and refuses, with nothing done, if one differs. A field
+  named by a name one element has is found whatever role is given with it
+  ("text field" for a `textbox`); the role only picks one of several. Without
   `expect`, `DRIVER_VERIFY` decides: a note, a refusal, or nothing. A
   judgment the driver cannot make counts as may-submit, never as safe.
 - **Every action's answer carries the check's findings**: `outward`, `checked` (how many

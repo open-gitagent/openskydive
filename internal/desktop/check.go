@@ -261,19 +261,30 @@ func (d *Driver) verifyFields(ctx context.Context, exp []expectation, w *Window)
 // named finds the one element with a name, and a role when given, whatever
 // their case. Of several, the ones a person can act on win. It says why
 // when there is no one element.
+//
+// The role only picks one of several with the name. An agent reading a
+// picture of the screen may give another word for it, as "text field" for
+// a textbox, so where no element has that role, the one element with the
+// name is taken.
 func named(root *Element, name, role string) (*Element, string) {
 	name, role = strings.TrimSpace(name), strings.ToLower(strings.TrimSpace(role))
-	var found []*Element
+	var found, anyRole []*Element
 	var visit func(n *Element)
 	visit = func(n *Element) {
 		for _, c := range n.Children {
-			if strings.EqualFold(strings.TrimSpace(c.Name), name) && (role == "" || c.Role == role) {
-				found = append(found, c)
+			if strings.EqualFold(strings.TrimSpace(c.Name), name) {
+				anyRole = append(anyRole, c)
+				if role == "" || c.Role == role {
+					found = append(found, c)
+				}
 			}
 			visit(c)
 		}
 	}
 	visit(root)
+	if len(found) == 0 && len(anyRole) == 1 {
+		found = anyRole
+	}
 	if len(found) > 1 {
 		if numbered := slices.DeleteFunc(slices.Clone(found), func(c *Element) bool { return !isNumbered(c, strings.TrimSpace(c.Name)) }); len(numbered) > 0 {
 			found = numbered

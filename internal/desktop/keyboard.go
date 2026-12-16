@@ -250,17 +250,30 @@ func (d *Driver) sendShortcut(ctx context.Context, args json.RawMessage) (*resul
 // inFocus is the element with the keyboard focus in window w, by which a
 // key aimed at the window alone is judged, as an agent that works from a
 // picture of the screen names no element; nil when the system does not
-// say, or the focus is in another window.
+// say.
+//
+// The focus is read at its place on the screen first. Where another window
+// lies over that place, as OpenSkydive's own island over a browser's
+// address bar, that read finds the other window, so w's own read is asked
+// for the element it marks focused.
 func (d *Driver) inFocus(ctx context.Context, w *Window) *Element {
 	c, ok := d.backend.(Capturer)
 	if !ok || w == nil {
 		return nil
 	}
-	_, _, in, chain, err := d.focusedAt(ctx, c)
-	if err != nil || len(chain) == 0 || in.ID != w.ID {
+	if _, _, in, chain, err := d.focusedAt(ctx, c); err == nil && len(chain) > 0 && in.ID == w.ID {
+		return chain[len(chain)-1]
+	}
+	root, err := d.backend.Tree(ctx, *w)
+	if err != nil {
 		return nil
 	}
-	return chain[len(chain)-1]
+	defer d.release(root, nil, nil)
+	path := d.deepest(root, func(n *Element) (take, inside bool) { return slices.Contains(n.States, "focused"), true })
+	if len(path) < 2 {
+		return nil
+	}
+	return bare(path)[len(path)-1]
 }
 
 // press judges a key where it goes, then aims it and presses it.

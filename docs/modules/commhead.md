@@ -264,7 +264,7 @@ next start.
   and the same call a third time running is not made, the model told so.
   A chat's words that are an instant command and nothing more ("new tab",
   "scroll down", "go back", "reload the page", "zoom in", "find on page",
-  "address bar"; `instant.go`) are done at once on the window in front,
+  "address bar", also after "go to the" or "switch to the"; `instant.go`) are done at once on the window in front,
   through the guard, with no model call: about half a second where the
   model takes two. Each only moves about or opens something; nothing that
   sends, saves, closes or changes writing is one, nor a single word such

@@ -49,14 +49,17 @@ var instants = map[string]instant{
 }
 
 // instantOf is the instant command the person's words name, if they name
-// one and nothing more: "New tab." and "please scroll down" do, "open a
-// new tab and search for shoes" does not.
+// one and nothing more: "New tab.", "Go to the previous tab." and "please
+// scroll down" do, "open a new tab and search for shoes" does not.
 func instantOf(words string) (instant, bool) {
 	w := strings.Trim(strings.ToLower(strings.TrimSpace(words)), ".!? ")
 	for _, polite := range []string{"please ", "can you ", "could you "} {
 		w = strings.TrimPrefix(w, polite)
 	}
 	w = strings.TrimSuffix(strings.TrimSuffix(w, " please"), ",")
+	for _, move := range []string{"go to the ", "switch to the ", "go to ", "switch to "} {
+		w = strings.TrimPrefix(w, move)
+	}
 	in, ok := instants[w]
 	return in, ok
 }

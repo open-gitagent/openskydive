@@ -88,6 +88,21 @@ func TestExpectIsCheckedJustBeforeActing(t *testing.T) {
 	}
 }
 
+// TestAFieldNamedOnceIsFoundWhateverTheRoleGiven checks that a field in
+// expect named by a name only one element has is found even when the role
+// given is another word for it, as "text field" for a textbox read from a
+// picture of the screen; the role still picks one of several.
+func TestAFieldNamedOnceIsFoundWhateverTheRoleGiven(t *testing.T) {
+	c := serveFakeWith(t, newFake(), Options{Verify: VerifyRequired})
+	c.read()
+	ok := c.tool("click_element", map[string]any{"element_token": "s1:1", "expect": []map[string]any{
+		{"name": "bold", "role": "check box", "checked": true},
+	}})
+	if ok.IsError {
+		t.Errorf("a click expecting a field by its one name and another word for its role answered %q", ok.text())
+	}
+}
+
 // TestAnExpectedTextHoldsWhateverItsLineBreaks checks that a field read
 // with its line break as "\r", as Windows' Notepad gives it, holds an
 // expect of the same lines written with "\n".
@@ -497,5 +512,26 @@ func TestEnterInAWindowIsJudgedByTheFieldTheKeyboardIsIn(t *testing.T) {
 	f.mu.Unlock()
 	if r := c.tool("send_key", map[string]any{"window_id": 11, "key": "enter"}); r.Structured["outward"] != true {
 		t.Errorf("Enter in a window whose Title field has the keyboard was not judged outward: %q", r.text())
+	}
+}
+
+// TestEnterUnderAnotherWindowIsJudgedByTheFocusedField checks that Enter
+// aimed at a window is judged by its focused field even when another
+// window lies over that field, as OpenSkydive's own island over a
+// browser's address bar: a read at the field's place finds the island,
+// and the window's own read still says which field has the keyboard.
+func TestEnterUnderAnotherWindowIsJudgedByTheFocusedField(t *testing.T) {
+	f := newFake()
+	f.tree.Children = append(f.tree.Children,
+		&Element{Role: "textbox", Name: "Address and search bar", States: []string{"editable", "focused"}, Settable: true, Ref: "bar"})
+	f.bounds["bar"] = Rect{X: 120, Y: 200, W: 200, H: 20}
+	f.focused = "bar"
+	f.at = func(x, y int) (Window, []*Element) {
+		island := Window{ID: 99, Title: "OpenSkydive", App: "OpenSkydive"}
+		return island, []*Element{{Role: "window", Name: "OpenSkydive"}, {Role: "document", Name: "OpenSkydive"}}
+	}
+	c := serveFakeWith(t, f, Options{Verify: VerifyRequired})
+	if r := c.tool("send_key", map[string]any{"window_id": 11, "key": "enter"}); r.IsError || r.Structured["outward"] == true {
+		t.Errorf("Enter in a window whose address bar has the keyboard, under another window, answered %q %v", r.text(), r.Structured)
 	}
 }
