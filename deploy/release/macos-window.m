@@ -45,6 +45,7 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[NSApp activateIgnoringOtherApps:YES];
 
 	[self say:@"Starting OpenSkydive…"];
+	[self forgetStaleGrants];
 	[self startServices];
 	[self showWhenStarted:0];
 }
@@ -53,6 +54,27 @@ static NSString *const commhead = @"127.0.0.1:47880";
 - (void)say:(NSString *)words {
 	NSString *html = [NSString stringWithFormat:@"<body style=\"font: 15px -apple-system; color: #888; background: #1f2022; display: grid; place-items: center; height: 100vh; margin: 0; white-space: pre-wrap; text-align: center\">%@</body>", words];
 	[self.page loadHTMLString:html baseURL:nil];
+}
+
+// forgetStaleGrants clears what macOS holds about this app for each
+// permission it says the app does not have, so that asking for it asks
+// the person afresh.
+//
+// An app with no Developer ID is known to macOS by its exact build. A
+// grant given to an earlier build stays switched on in System Settings
+// and is refused to this one, and a person who sees the switch on cannot
+// tell why nothing works. Comm Head and the driver are judged as this
+// app, which started them.
+- (void)forgetStaleGrants {
+	NSDictionary<NSString *, NSNumber *> *granted = @{
+		@"Accessibility": @(AXIsProcessTrusted()),
+		@"ScreenCapture": @(CGPreflightScreenCaptureAccess()),
+	};
+	for (NSString *service in granted) {
+		if (!granted[service].boolValue) {
+			[[NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/tccutil"] arguments:@[@"reset", service, NSBundle.mainBundle.bundleIdentifier] error:nil terminationHandler:nil] waitUntilExit];
+		}
+	}
 }
 
 // startServices runs the quick start's script, which runs the Console and
