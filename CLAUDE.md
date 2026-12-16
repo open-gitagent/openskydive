@@ -109,6 +109,10 @@ dependencies, standard library first, no feature left half built.
 - `make quickstart`: Comm Head and the Console on this computer alone,
   the computer added and a live agent ready; needs `OPENAI_API_KEY`. On
   Windows: `deploy\quickstart\quickstart.ps1`, after building.
+- `make dmg`: `OpenSkydive.app` and its `.dmg` for this Mac's processor,
+  into `dist/`; `make exe`: OpenSkydive as one file for a Windows computer
+  of `EXE_ARCH`. Both start one person's own computer through the quick
+  start's script, and neither is signed.
 - `bin/desktop-driver mcp`: the driver's tools over MCP on stdin and stdout;
   settings `DRIVER_VERIFY` (warn, required, off) and `DRIVER_SCREENSHOTS` (on,
   off). `bin/desktop-driver version` prints its version.

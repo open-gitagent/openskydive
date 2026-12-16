@@ -53,6 +53,7 @@ cmd/
   console/          main for the Console backend
   commhead/         main for Comm Head (serve, fingerprint, version)
   desktop-driver/   main for the driver (mcp, browser-host, version)
+  openskydive/      one file for a person's own Windows computer: unpacks the programs and the page it holds, and starts them
 internal/
   protocol/         the wire between Console and Comm Head: session payload, events, version (one package both sides import)
   computers/        name, Comm Head's address, token and pinned fingerprint, health check  ─┐
@@ -83,7 +84,9 @@ testapps/
   bank/             the bank app (web, go run ./testapps/bank), its Java form for the Java bridge (java BankAccountControls.java, by hand), the bank workflow and its rows, for end-to-end runs
 deploy/
   console/          the Console's Dockerfile, its compose file with Postgres, and their test
-  release/          a computer's package per system: release.sh, install/start/uninstall scripts, the Linux test
+  release/          a computer's package per system: release.sh, install/start/uninstall scripts, the Linux test;
+                    and for one person's own computer, the Mac app and its .dmg (macos-app.sh) and the one-file Windows program (windows-exe.sh)
+  quickstart/       one command that starts the Console and Comm Head on one computer, with the computer added and a live agent ready
   gitagent/         gitagent built from its pinned source, patched
 docs/
 ```

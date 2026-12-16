@@ -20,3 +20,7 @@ __pycache__/
 
 # the Console's settings for compose.yaml, made from deploy/console/console.env.example
 console.env
+
+# What the release script stages for the one-file Windows program.
+cmd/openskydive/payload/*
+!cmd/openskydive/payload/README.txt
