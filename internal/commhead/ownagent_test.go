@@ -7,8 +7,10 @@ package commhead
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -527,6 +529,53 @@ func TestAChatThatWatchesGivesTheOwnLoopTheScreenBeforeEachStep(t *testing.T) {
 	// model names the window they are in.
 	if !slices.Equal(r.driver.points, []string{"screen", "screen"}) {
 		t.Errorf("the driver was told to read points as %q, want screen for each action", r.driver.points)
+	}
+}
+
+// TestAnInstantCommandIsDoneWithoutTheModel checks that a chat's words
+// that name a shortcut, as "New tab.", are done at once on the window in
+// front, through the guard, with no model call and the agent saying what
+// it did; and that the model is told of it with what is said next.
+func TestAnInstantCommandIsDoneWithoutTheModel(t *testing.T) {
+	r := newModelRig(t, []modelReply{{Say: "Done."}})
+	next := []string{"Type a."}
+	r.agent.Chat(context.Background(), "New tab.", func(context.Context) ([]string, error) {
+		if len(next) == 0 {
+			return nil, errors.New("the person said nothing more")
+		}
+		said := next
+		next = nil
+		return said, nil
+	})
+	mod := "ctrl"
+	if runtime.GOOS == "darwin" {
+		mod = "cmd"
+	}
+	if !slices.Equal(r.driver.acts, []string{"send_shortcut " + mod + "+t 7"}) {
+		t.Errorf("the driver was asked %q, want %s+t on window 7", r.driver.acts, mod)
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool { return e.Kind == protocol.KindMessage && e.Text == "Opened a new tab." }) {
+		t.Errorf("the agent did not say what it did: %+v", r.events)
+	}
+	if len(r.lz.asked) != 1 {
+		t.Fatalf("the model was asked %d times, want once, for what was said next", len(r.lz.asked))
+	}
+	if first, _ := json.Marshal(r.lz.asked[0]["messages"]); !strings.Contains(string(first), "New tab.") || !strings.Contains(string(first), "Opened a new tab.") {
+		t.Errorf("the model was not told of the instant command:\n%s", first)
+	}
+}
+
+// TestOnlyWordsThatAreAnInstantCommandAreDoneAtOnce checks which words
+// are an instant command: the command alone, said politely or not; never a
+// longer task that starts with one, or a stray word.
+func TestOnlyWordsThatAreAnInstantCommandAreDoneAtOnce(t *testing.T) {
+	for words, want := range map[string]bool{
+		"New tab.": true, "please scroll down": true, "Can you reload the page?": true, "Go back, please.": true,
+		"Open a new tab and search for shoes.": false, "back": false, "regard.": false, "": false,
+	} {
+		if _, got := instantOf(words); got != want {
+			t.Errorf("%q is an instant command: %v, want %v", words, got, want)
+		}
 	}
 }
 

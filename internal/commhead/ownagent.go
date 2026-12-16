@@ -293,8 +293,12 @@ func asked(calls []model.Call) string {
 }
 
 // turn plays one turn over the model's completions, as modelTalk says.
+// In a chat, words that are an instant command are done at once instead.
 func (c *conversation) turn(ctx context.Context, text string, row int, step string) (string, error) {
 	a := c.a
+	if row == 0 && step == "" && c.instant(ctx, text) {
+		return "", nil
+	}
 	c.messages = append(c.messages, model.Message{Role: "user", Content: text})
 	var used protocol.Usage
 	defer a.spent(&used, row, step)

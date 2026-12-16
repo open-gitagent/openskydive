@@ -42,13 +42,14 @@ type signInDriver struct {
 	mu     sync.Mutex
 	filled []string
 	points []string // each action's _points: how its x and y are read
+	acts   []string // each action's tool, keys and window
 }
 
 // Call answers as the driver would, for that one window.
 func (d *signInDriver) Call(_ context.Context, tool string, args any) (json.RawMessage, error) {
 	switch tool {
 	case "find_windows":
-		return json.RawMessage(`{"content":[],"structuredContent":{"windows":[{"window_id":7,"app":"Finance","title":"Sign In"}]}}`), nil
+		return json.RawMessage(`{"content":[],"structuredContent":{"windows":[{"window_id":7,"app":"Finance","title":"Sign In","focused":true,"bounds":{"x":100,"y":50,"width":800,"height":600}}]}}`), nil
 	case "read_screen":
 		return json.RawMessage(`{"content":[{"type":"text","text":"1 window"},{"type":"image","data":"iVBORw0KGgoPICTURE","mimeType":"image/png"}]}`), nil
 	case "read_window":
@@ -64,13 +65,16 @@ func (d *signInDriver) Call(_ context.Context, tool string, args any) (json.RawM
 	}
 	b, _ := json.Marshal(args)
 	var a struct {
-		Value  string `json:"value"`
-		Points string `json:"_points"`
+		Value    string   `json:"value"`
+		Points   string   `json:"_points"`
+		Keys     []string `json:"keys"`
+		WindowID int64    `json:"window_id"`
 	}
 	json.Unmarshal(b, &a)
 	d.mu.Lock()
 	d.filled = append(d.filled, a.Value)
 	d.points = append(d.points, a.Points)
+	d.acts = append(d.acts, fmt.Sprintf("%s %s %d", tool, strings.Join(a.Keys, "+"), a.WindowID))
 	d.mu.Unlock()
 	return json.RawMessage(`{"content":[{"type":"text","text":"done"}]}`), nil
 }

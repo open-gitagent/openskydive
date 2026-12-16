@@ -262,6 +262,15 @@ next start.
   none itself and asks for no window list. In that loop what a person
   says ends the completion under way and goes to the model in the next,
   and the same call a third time running is not made, the model told so.
+  A chat's words that are an instant command and nothing more ("new tab",
+  "scroll down", "go back", "reload the page", "zoom in", "find on page",
+  "address bar"; `instant.go`) are done at once on the window in front,
+  through the guard, with no model call: about half a second where the
+  model takes two. Each only moves about or opens something; nothing that
+  sends, saves, closes or changes writing is one, nor a single word such
+  as "back", which the microphone may hear by chance. OpenSkydive's own
+  window in front, or a failed action, leaves the words to the model, and
+  the model is told of each instant command with what is said next.
   The guard is shown the listed windows, so keys may go to one, and a
   GPT-5 model is asked without its hidden reasoning (`model.Quick`), a
   step then taking a second or two: with the session's
@@ -297,6 +306,7 @@ next start.
 | `child.go` | One start of the driver as a child process: its environment, its hello, its calls and their replies, cancelling, stopping it, why it exited |
 | `sessions.go` | The handlers of `/v1/sessions` and the event stream |
 | `agent.go` | Which harness runs a session's agent (`agentFor`: gitagent, or Comm Head's own loop where it is asked for or gitagent is not installed), the rules each is given, and what both share (`agentSession`: text hidden by the guard, a row's answer, a person's stop, the guarded tool answers, a chat's loop) |
+| `instant.go` | The instant commands: words that name a shortcut or a scroll, done on the window in front with no model |
 | `ownagent.go` | Comm Head's own loop: the agent's turns over its model's completions with the driver's tools, its conversation kept within bounds (`trim`) (the gitagent note) |
 | `input_darwin.go`, `input_windows.go`, `input_linux.go` | How long ago the mouse or keyboard was last used, as each system says it |
 | `talkkey.go`, `talkkey_darwin.go`, `talkkey_windows.go`, `talkkey_linux.go` | The talk key: its taps told from its other uses (`taps`), watched while Comm Head runs (`watchTalkKey`), read as each system gives it |

@@ -123,7 +123,11 @@ computer.
   quick start's script and stops it on quit; a copy of the script left by
   an app that crashed is stopped first. It asks macOS for Accessibility
   and Screen Recording itself as it starts, so they are listed under the
-  app's name, and first clears what macOS holds for an earlier build.
+  app's name, and on the first start of a new build first clears what
+  macOS holds for an earlier build. It clears nothing on a later start: a
+  grant cleared at every start was gone each time the person reopened the
+  app, as macOS asks after Screen Recording is granted. The build is told
+  by its program file's time, kept in `build` in the app's folder.
   Showing the island, the app gives up the front, so the agent can bring
   another program's window forward.
   It tells macOS it is at work for as long as it runs, so the page goes

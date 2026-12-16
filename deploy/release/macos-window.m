@@ -96,17 +96,29 @@ static NSString *const commhead = @"127.0.0.1:47880";
 // be listed under its program's name, "commhead", once for each build,
 // where a person cannot tell which line to switch on.
 //
-// What macOS holds about the app is cleared first. An app with no
-// Developer ID is known to macOS by its exact build: a grant given to an
-// earlier build stays switched on in System Settings and is refused to
-// this one.
+// On the first start of a new build, what macOS holds about the app is
+// cleared first. An app with no Developer ID is known to macOS by its
+// exact build: a grant given to an earlier build stays switched on in
+// System Settings and is refused to this one. Only then: a grant cleared
+// at every start was gone again each time the person reopened the app,
+// as macOS asks them to after granting Screen Recording, and a grant
+// macOS has not taken up yet looks the same as none.
+//
+// The build is told by its program file's time, kept in the app's folder.
 - (void)askForGrants {
 	NSDictionary<NSString *, NSNumber *> *granted = @{
 		@"Accessibility": @(AXIsProcessTrusted()),
 		@"ScreenCapture": @(CGPreflightScreenCaptureAccess()),
 	};
+	NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/OpenSkydive"];
+	NSString *mark = [folder stringByAppendingPathComponent:@"build"];
+	NSDate *made = [NSFileManager.defaultManager attributesOfItemAtPath:NSBundle.mainBundle.executablePath error:nil].fileModificationDate;
+	NSString *build = [NSString stringWithFormat:@"%.0f", made.timeIntervalSince1970];
+	BOOL fresh = ![[NSString stringWithContentsOfFile:mark encoding:NSUTF8StringEncoding error:nil] isEqualToString:build];
+	[NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
+	[build writeToFile:mark atomically:YES encoding:NSUTF8StringEncoding error:nil];
 	for (NSString *service in granted) {
-		if (!granted[service].boolValue) {
+		if (fresh && !granted[service].boolValue) {
 			[[NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/tccutil"] arguments:@[@"reset", service, NSBundle.mainBundle.bundleIdentifier] error:nil terminationHandler:nil] waitUntilExit];
 		}
 	}
