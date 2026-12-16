@@ -82,7 +82,7 @@ func TestOpenAIsRefusalSaysWhyWithoutTheKey(t *testing.T) {
 // TestAConnectorIsFoundByItsName checks For: a client for each connector's
 // name, and none for a name that is no connector.
 func TestAConnectorIsFoundByItsName(t *testing.T) {
-	for name, want := range map[string]bool{"openai": true, "lyzr": true, "": false, "OpenAI": false, "other": false} {
+	for name, want := range map[string]bool{"openai": true, "lyzr": true, "anthropic": true, "": false, "OpenAI": false, "other": false} {
 		if c, ok := For(name, "https://service.example", "k"); ok != want || (c != nil) != want {
 			t.Errorf("%q: %v", name, ok)
 		}

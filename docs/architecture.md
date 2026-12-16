@@ -233,7 +233,7 @@ agents/operator/
   recording's draft and an agent's improving of one (a completion each,
   from the model the person chooses), and listing what each service
   offers for the Agents screen. A key for each connector comes from the
-  Console's environment (`CONSOLE_OPENAI_KEY`, `CONSOLE_LYZR_KEY`, and
+  Console's environment (`CONSOLE_OPENAI_KEY`, `CONSOLE_ANTHROPIC_KEY`, `CONSOLE_LYZR_KEY`, and
   their addresses) and is never logged (`docs/modules/model.md`).
 - **Console → the speech service**, through `internal/speech`: a clip a
   person spoke into a chat's microphone, for its words, at the OpenAI

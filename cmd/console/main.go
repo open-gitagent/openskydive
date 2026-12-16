@@ -14,7 +14,8 @@
 // when not set); for each model service, its address (its own when not
 // set) and the account's key there: CONSOLE_OPENAI_URL and
 // CONSOLE_OPENAI_KEY, whose key also turns speech into text for the
-// microphone in a chat's message box (no microphone when not set), and
+// microphone in a chat's message box (no microphone when not set),
+// CONSOLE_ANTHROPIC_URL and CONSOLE_ANTHROPIC_KEY, and
 // CONSOLE_LYZR_URL and CONSOLE_LYZR_KEY; and CONSOLE_DATABASE_URL,
 // the Postgres database the Console keeps its records in (in memory, lost
 // when it stops, when not set), with CONSOLE_KEY, the 32-byte key, in hex
@@ -91,6 +92,7 @@ func configFrom(getenv func(string) string) (console.Config, error) {
 		cfg.Web = filepath.Join("web", "dist")
 	}
 	cfg.OpenAIURL, cfg.OpenAIKey = cmp.Or(getenv("CONSOLE_OPENAI_URL"), model.OpenAIAddress), getenv("CONSOLE_OPENAI_KEY")
+	cfg.AnthropicURL, cfg.AnthropicKey = cmp.Or(getenv("CONSOLE_ANTHROPIC_URL"), model.AnthropicAddress), getenv("CONSOLE_ANTHROPIC_KEY")
 	cfg.LyzrURL, cfg.LyzrKey = cmp.Or(getenv("CONSOLE_LYZR_URL"), model.LyzrAddress), getenv("CONSOLE_LYZR_KEY")
 	// A service's key goes to its address with every call, and each call's
 	// path is the service's own, after it.
@@ -98,7 +100,7 @@ func configFrom(getenv func(string) string) (console.Config, error) {
 	// The error goes to the log, so it shows the address with any password
 	// hidden ("https://user:xxxxx@host"), and one that cannot be read as an
 	// address not at all.
-	for _, s := range []struct{ name, value string }{{"CONSOLE_OPENAI_URL", cfg.OpenAIURL}, {"CONSOLE_LYZR_URL", cfg.LyzrURL}} {
+	for _, s := range []struct{ name, value string }{{"CONSOLE_OPENAI_URL", cfg.OpenAIURL}, {"CONSOLE_ANTHROPIC_URL", cfg.AnthropicURL}, {"CONSOLE_LYZR_URL", cfg.LyzrURL}} {
 		const want = "want https:// and the service's host alone, such as https://models.example"
 		u, err := url.Parse(s.value)
 		if err != nil {

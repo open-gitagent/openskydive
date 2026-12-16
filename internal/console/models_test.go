@@ -52,7 +52,7 @@ func TestWhatEachModelServiceOffersIsListed(t *testing.T) {
 			[]string{"[" + agent + `,{"connector":"openai","models":[{"id":"gpt-5.5","name":"gpt-5.5","description":"","model":""}]}]`}},
 		{"a key one refuses", models{"openai": model.OpenAI(svc.URL, "old-k3y"), "lyzr": model.Lyzr(svc.URL, "acct-k3y")}, http.StatusOK,
 			[]string{agent, `{"connector":"openai","models":[],"problem":"list OpenAI's models: the answer was 401 Unauthorized: Invalid API key"}`}},
-		{"no key", nil, http.StatusServiceUnavailable, []string{"the Console has no key for the model service: set CONSOLE_OPENAI_KEY or CONSOLE_LYZR_KEY"}},
+		{"no key", nil, http.StatusServiceUnavailable, []string{"the Console has no key for the model service: set one of CONSOLE_ANTHROPIC_KEY, CONSOLE_LYZR_KEY, CONSOLE_OPENAI_KEY"}},
 	} {
 		srv := httptest.NewServer(routes(testParts(t, c.m), "", fstest.MapFS{}))
 		status, body := do(t, srv, http.MethodGet, "/api/models", "")

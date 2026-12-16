@@ -12,6 +12,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/open-gitagent/openskydive/internal/model"
@@ -21,8 +22,9 @@ import (
 // keySettings names, for each connector the Console calls, the setting
 // that gives it the account's key.
 var keySettings = map[string]string{
-	model.OpenAIConnector: "CONSOLE_OPENAI_KEY",
-	model.LyzrConnector:   "CONSOLE_LYZR_KEY",
+	model.OpenAIConnector:    "CONSOLE_OPENAI_KEY",
+	model.AnthropicConnector: "CONSOLE_ANTHROPIC_KEY",
+	model.LyzrConnector:      "CONSOLE_LYZR_KEY",
 }
 
 // errNoModelKey is the error of a route that asks a model service the
@@ -49,6 +51,9 @@ func modelClients(cfg Config) models {
 	if cfg.OpenAIKey != "" {
 		m[model.OpenAIConnector] = model.OpenAI(cfg.OpenAIURL, cfg.OpenAIKey)
 	}
+	if cfg.AnthropicKey != "" {
+		m[model.AnthropicConnector] = model.Anthropic(cfg.AnthropicURL, cfg.AnthropicKey)
+	}
 	if cfg.LyzrKey != "" {
 		m[model.LyzrConnector] = model.Lyzr(cfg.LyzrURL, cfg.LyzrKey)
 	}
@@ -69,8 +74,8 @@ func (m models) named(ref string) (*model.Client, string, error) {
 	}
 	setting, ok := keySettings[connector]
 	if !ok {
-		return nil, "", &badRequest{fmt.Errorf("the model %q: the Console asks no connector %q, only %s and %s",
-			ref, connector, model.OpenAIConnector, model.LyzrConnector)}
+		return nil, "", &badRequest{fmt.Errorf("the model %q: the Console asks no connector %q, only %s",
+			ref, connector, strings.Join(slices.Sorted(maps.Keys(keySettings)), ", "))}
 	}
 	return nil, "", fmt.Errorf("%w %q: set %s", errNoModelKey, connector, setting)
 }
@@ -94,7 +99,7 @@ type offered struct {
 func listModels(m models) routeFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		if len(m) == 0 {
-			return fmt.Errorf("%w: set %s or %s", errNoModelKey, keySettings[model.OpenAIConnector], keySettings[model.LyzrConnector])
+			return fmt.Errorf("%w: set one of %s", errNoModelKey, strings.Join(slices.Sorted(maps.Values(keySettings)), ", "))
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), modelsLimit)
 		defer cancel()

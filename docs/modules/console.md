@@ -127,6 +127,7 @@ stop signal; `console version` prints its build.
 | `CONSOLE_NOTIFY_URL` | A webhook told of each run that ends needing a person or failed, in a few words with a link to the run: a POST of `{"text"}`, as a chat's incoming webhook takes. Its address may hold its own secret, so it is never logged. Not set: no one is told |
 | `CONSOLE_URL` | The Console's address as people open it, such as `https://console.example.com`, for that link; not set: no link |
 | `CONSOLE_OPENAI_URL`, `CONSOLE_OPENAI_KEY` | The address of OpenAI, or of a service that speaks its API (`https://api.openai.com` when not set), and the account's key there, which also turns speech into text for the microphone in a chat's message box; without the key the Console runs, and a route that needs it says to set it |
+| `CONSOLE_ANTHROPIC_URL`, `CONSOLE_ANTHROPIC_KEY` | The Anthropic connector's address (its own when not set) and the account's key (the model note) |
 | `CONSOLE_LYZR_URL`, `CONSOLE_LYZR_KEY` | The Lyzr connector's address (its own when not set) and the account's key (the model note) |
 
 **The page** (`web/`: React and TypeScript, built by Vite into `web/dist`):

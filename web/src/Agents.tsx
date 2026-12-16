@@ -332,7 +332,7 @@ function ModelsOffered({ offered, failed }: { offered: Offered[] | null; failed:
     <section>
       {failed instanceof ConsoleError && failed.status === 503 ? (
         <p className="notice">
-          The Console has no key for a model service, so it lists no models: set CONSOLE_OPENAI_KEY. An agent can still be
+          The Console has no key for a model service, so it lists no models: set CONSOLE_OPENAI_KEY or CONSOLE_ANTHROPIC_KEY. An agent can still be
           given its model by name.
         </p>
       ) : failed && !(failed instanceof NeedsToken) ? (

@@ -107,7 +107,7 @@ func TestEachModelServiceComesFromItsSettings(t *testing.T) {
 // not start with a model service's address the key should not go to, or
 // one that would make every call's path wrong, naming the setting.
 func TestAModelAddressThatCannotWorkIsRefused(t *testing.T) {
-	for _, setting := range []string{"CONSOLE_OPENAI_URL", "CONSOLE_LYZR_URL"} {
+	for _, setting := range []string{"CONSOLE_OPENAI_URL", "CONSOLE_ANTHROPIC_URL", "CONSOLE_LYZR_URL"} {
 		for _, address := range []string{"models.example", "http://models.example", "https://models.example/v1", "https://models.example/?x=1", "https://"} {
 			_, err := configFrom(env(map[string]string{setting: address}))
 			if err == nil || !strings.Contains(err.Error(), setting) {

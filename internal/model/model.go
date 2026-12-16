@@ -3,8 +3,8 @@
 
 // Package model is the only package that calls a model or agent service.
 // A connector is one such service: "openai", which is also any service
-// that speaks its API, and "lyzr", whose Studio agents stand in for
-// models. A client lists what its service offers and asks one of them for
+// that speaks its API, "anthropic", and "lyzr", whose Studio agents stand
+// in for models. A client lists what its service offers and asks one of them for
 // a completion, offering it tools to call. The Console uses it, and Comm
 // Head for an agent it runs itself rather than through gitagent, which
 // calls the service on its own.
@@ -42,8 +42,11 @@ type Client struct {
 	// completion is asked of, as "OpenAI's model".
 	title, asks  string
 	address, key string
-	// chat is the path of the service's Chat Completions, after address.
+	// chat is the path a completion is asked at, after address.
 	chat string
+	// converse asks for a completion in the service's own form; nil for a
+	// service that takes Chat Completions.
+	converse func(ctx context.Context, c *Client, name string, messages []Message, tools []Tool) (Reply, error)
 	// live is the path of its real-time service; "" when it has none.
 	live string
 	// list reads what the service offers, each service in its own way.
@@ -62,13 +65,15 @@ func client(title, asks, address, key, chat string, list func(context.Context, *
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
-// For returns a client of the connector named connector, "openai" or
-// "lyzr", with the account's key, at address, or at the service's own
+// For returns a client of the connector named connector, "openai",
+// "anthropic" or "lyzr", with the account's key, at address, or at the service's own
 // address when address is ""; false for a name that is no connector.
 func For(connector, address, key string) (*Client, bool) {
 	switch connector {
 	case OpenAIConnector:
 		return OpenAI(cmp.Or(address, OpenAIAddress), key), true
+	case AnthropicConnector:
+		return Anthropic(cmp.Or(address, AnthropicAddress), key), true
 	case LyzrConnector:
 		return Lyzr(cmp.Or(address, LyzrAddress), key), true
 	}
@@ -177,6 +182,9 @@ func (c *Client) Complete(ctx context.Context, name string, messages []Message) 
 // text is empty or blank and asks for no call, or one cut off at its length
 // limit, is an error.
 func (c *Client) Converse(ctx context.Context, name string, messages []Message, tools []Tool) (Reply, error) {
+	if c.converse != nil {
+		return c.converse(ctx, c, name, messages, tools)
+	}
 	what := "ask " + c.asks + " " + name
 	call := map[string]any{"model": name, "messages": messages}
 	if len(tools) > 0 {

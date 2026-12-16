@@ -18,6 +18,7 @@ A **connector** is one service. A definition names what runs it as
 | Connector | Service | Lists | A completion |
 |---|---|---|---|
 | `openai` | OpenAI, or any service that speaks its API, at that service's address | `GET /v1/models`, `Bearer` | `POST /v1/chat/completions`, `Bearer` |
+| `anthropic` | Anthropic | `GET /v1/models`, `x-api-key` | `POST /v1/messages`, `x-api-key` and `anthropic-version` |
 | `lyzr` | Lyzr, whose Studio agents stand in for models: the agent's id is the name | `GET /v3/agents/`, `x-api-key` | `POST /v4/chat/completions`, `Bearer` |
 
 ```
@@ -29,15 +30,16 @@ A **connector** is one service. A definition names what runs it as
 
 ## Interface
 
-- `OpenAI(address, key)` and `Lyzr(address, key)`: a client of that
-  connector's service at `address` (`OpenAIAddress`, `LyzrAddress` for the
-  service's own) with the account's key. `For(connector, address, key)`
+- `OpenAI(address, key)`, `Anthropic(address, key)` and
+  `Lyzr(address, key)`: a client of that connector's service at `address`
+  (`OpenAIAddress`, `AnthropicAddress`, `LyzrAddress` for the service's
+  own) with the account's key. `For(connector, address, key)`
   finds one by its connector's name, at the service's own address when
   `address` is `""`; `false` for a name that is no connector.
 - `Models(ctx) ([]Listed, error)`: what the service offers to run an
   agent: `ID`, `Name`, `Description`, and `Model`, the model an agent that
   stands in for one answers with. OpenAI's models are listed in the order
-  of their ids. An answer that holds no list is an error, not an empty
+  of their ids, Anthropic's as the service orders them, the newest first. An answer that holds no list is an error, not an empty
   list.
 - `Complete(ctx, name, messages) (Reply, error)`: one completion from the
   model `name`, given the conversation `messages` (a role and its content
@@ -89,6 +91,8 @@ with the service's reason when the call fails. Its settings:
 |---|---|
 | `CONSOLE_OPENAI_KEY` | The account's key at OpenAI, or at the service `CONSOLE_OPENAI_URL` names. The same key turns speech into text (`docs/modules/speech.md`). Without it the Console runs, and a route that needs it answers `503`, saying to set it |
 | `CONSOLE_OPENAI_URL` | The service's address, `https://` and its host alone; `https://api.openai.com` when not set |
+| `CONSOLE_ANTHROPIC_KEY` | The account's key at Anthropic |
+| `CONSOLE_ANTHROPIC_URL` | Anthropic's address, `https://` and its host alone; `https://api.anthropic.com` when not set |
 | `CONSOLE_LYZR_KEY` | The account's key at Lyzr |
 | `CONSOLE_LYZR_URL` | Lyzr's address, `https://` and its host alone; `https://agent-prod.studio.lyzr.ai` when not set |
 
@@ -117,8 +121,19 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
   Lyzr's own Studio, and the Console keeps only its id.
 - **Not streamed**: a draft is one pass, waited for whole, with a long
   limit. Streaming comes when a screen shows a pass as it is written.
-- **Chat Completions for a completion**, the common shape, on every
-  connector.
+- **Chat Completions for a completion**, the common shape, on `openai`
+  and `lyzr`. **Anthropic is asked through its own Messages API**, over
+  plain HTTPS as the others are, with no library of its own: `Converse`
+  turns the same `Message`s into its form (the system's text beside the
+  messages, a call and its result as blocks, turns of one role sent as
+  one message) and reads its blocks back, so the callers do not change.
+  Its model is asked with the service's own defaults; an answer may be
+  16,000 tokens at most, and one that reaches that is an error.
+- **Anthropic's thinking is not sent back**: a later turn carries the
+  text and the calls of the earlier ones only. The service checks
+  thinking it is given again against the conversation it came from, and
+  Comm Head shortens an old conversation (the newest picture alone, old
+  tool answers left out), which would fail that check.
 - **Zeros are no usage**: a service may give zeros for tokens it did not
   count; a reply with none, or zeros, says its usage is not known.
 
@@ -146,9 +161,10 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
 |---|---|
 | `internal/model/model.go` | `Client`, `For`, `Listed`, `Models`, `Complete`, `Converse` and its `Message`, `Call`, `Image`, `Tool`; a service's reasons |
 | `internal/model/openai.go` | The `openai` connector: its address, its list |
+| `internal/model/anthropic.go` | The `anthropic` connector: its address, its list, a conversation in its Messages API's form |
 | `internal/model/lyzr.go` | The `lyzr` connector: its address, its list |
 | `internal/model/live.go` | `Live`: the real-time conversation and what is sent over it |
-| `internal/model/openai_test.go`, `lyzr_test.go`, `live_test.go` | Against a pretend service |
+| `internal/model/openai_test.go`, `anthropic_test.go`, `lyzr_test.go`, `live_test.go` | Against a pretend service |
 | `internal/console/models.go` | The Console's clients by connector, a model found by its name, `GET /api/models` |
 
 ## Seams to test
@@ -176,6 +192,13 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
 - **Lyzr's `/v4` and its list's shape are not in its published
   documentation**: a bare list with `_id`, `name`, `description` and
   `model`, and the common Chat Completions shape, as real calls answered.
+- **The Anthropic connector has not made a real call**: its requests
+  follow the service's documentation and pass against a pretend service;
+  no key for it was at hand. A model that declines a request
+  (`stop_reason` `refusal`) fails the turn with that reason; no second
+  model is asked.
+- **Anthropic's model thinks afresh each turn**, as its thinking is not
+  sent back: a long task may take more steps than it would otherwise.
 - **A connector the Console does not call can still run an agent**:
   gitagent knows more services than this package (any that speak Chat
   Completions, given `<NAME>_API_KEY` and `<NAME>_BASE_URL`), so a

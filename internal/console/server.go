@@ -100,6 +100,9 @@ type Config struct {
 	// route that asks one of its models says to set one. The same key
 	// turns speech into text, for the microphone in a chat's message box.
 	OpenAIURL, OpenAIKey string
+	// AnthropicURL is Anthropic's address, and AnthropicKey the account's
+	// key; "" for no key.
+	AnthropicURL, AnthropicKey string
 	// LyzrURL is Lyzr's address, and LyzrKey the account's key; "" for no
 	// key.
 	LyzrURL, LyzrKey string
