@@ -47,6 +47,10 @@ type Live struct {
 	// heard carries the words the service heard in each clip, once it has
 	// written them down; closed when the connection ends.
 	heard chan string
+	// watched are the ids of the pictures of the screen Watch gave that
+	// the conversation still holds, oldest first.
+	watched []string
+	watches int
 }
 
 // liveEvent is an event the service sends, as far as it is read: an
@@ -237,6 +241,32 @@ func (l *Live) Say(ctx context.Context, text string) error {
 func (l *Live) Show(ctx context.Context, text string, picture Image) error {
 	return l.said(ctx, map[string]string{"type": "input_text", "text": text},
 		map[string]string{"type": "input_image", "image_url": "data:" + picture.MediaType + ";base64," + picture.Data})
+}
+
+// watchKept is how many pictures of the screen a conversation holds.
+const watchKept = 2
+
+// Watch adds a picture of the screen as it is now to the conversation,
+// and takes out the oldest one it gave once more than watchKept are
+// held: the model needs the screen as it is, and an old picture costs as
+// much as a new one.
+func (l *Live) Watch(ctx context.Context, picture Image) error {
+	l.watches++
+	id := fmt.Sprintf("screen_%d", l.watches)
+	err := l.send(ctx, map[string]any{"type": "conversation.item.create",
+		"item": map[string]any{"id": id, "type": "message", "role": "user", "content": []any{
+			map[string]string{"type": "input_text", "text": "The screen as it is now:"},
+			map[string]string{"type": "input_image", "image_url": "data:" + picture.MediaType + ";base64," + picture.Data}}}})
+	if err != nil {
+		return err
+	}
+	l.watched = append(l.watched, id)
+	if len(l.watched) <= watchKept {
+		return nil
+	}
+	oldest := l.watched[0]
+	l.watched = l.watched[1:]
+	return l.send(ctx, map[string]any{"type": "conversation.item.delete", "item_id": oldest})
 }
 
 // Hear adds a clip of a person's speech to the conversation: one channel

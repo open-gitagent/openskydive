@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -191,6 +192,33 @@ func TestAClipIsSentInPartsThenClosed(t *testing.T) {
 	}
 	if len(parts) != 3 || !bytes.Equal(got, clip) || len(p.sent("input_audio_buffer.commit")) != 1 {
 		t.Errorf("got %d parts holding %d bytes, closed %d times", len(parts), len(got), len(p.sent("input_audio_buffer.commit")))
+	}
+}
+
+// TestOnlyTheNewestPicturesOfTheScreenAreKept checks Watch: each picture
+// of the screen is added under its own id, and once a third is given the
+// oldest is taken out of the conversation.
+func TestOnlyTheNewestPicturesOfTheScreenAreKept(t *testing.T) {
+	p, l := openLive(t, done(`[{"type":"message","content":[{"type":"output_text","text":"Seen."}]}]`))
+	for range 3 {
+		if err := l.Watch(t.Context(), model.Image{MediaType: "image/jpeg", Data: "aGVsbG8="}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := l.Respond(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, e := range p.sent("conversation.item.create") {
+		item := e["item"].(map[string]any)
+		ids = append(ids, item["id"].(string))
+		if got, _ := json.Marshal(item["content"]); !strings.Contains(string(got), `"image_url":"data:image/jpeg;base64,aGVsbG8="`) {
+			t.Errorf("the picture was sent as %s", got)
+		}
+	}
+	taken, _ := json.Marshal(p.sent("conversation.item.delete"))
+	if !slices.Equal(ids, []string{"screen_1", "screen_2", "screen_3"}) || string(taken) != `[{"item_id":"screen_1","type":"conversation.item.delete"}]` {
+		t.Errorf("pictures %q were added and %s taken out", ids, taken)
 	}
 }
 

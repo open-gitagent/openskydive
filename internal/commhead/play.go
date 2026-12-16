@@ -7,6 +7,7 @@ package commhead
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"maps"
 	"runtime"
@@ -14,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/open-gitagent/openskydive/internal/guard"
+	"github.com/open-gitagent/openskydive/internal/model"
 	"github.com/open-gitagent/openskydive/internal/protocol"
 	"github.com/open-gitagent/openskydive/internal/runner"
 	"github.com/open-gitagent/openskydive/internal/sessions"
@@ -51,7 +53,7 @@ func play(d guard.Driver, hv *heldVault, pictures func() bool, ag agentSetup) se
 		if err != nil {
 			return protocol.OutcomeFailed, fmt.Sprintf("the guard cannot take the session: %v", err)
 		}
-		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, nil, nil, nil)
+		sa, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, nil, nil, nil, nil)
 		defer done()
 		// A nil agent in the runner's interface would not be nil, so the
 		// runner is given no agent at all when there is none.
@@ -126,7 +128,17 @@ func chat(ctx context.Context, session *sessions.Session, d guard.Driver, v vaul
 	if err != nil {
 		return protocol.OutcomeFailed, fmt.Sprintf("the guard cannot take the session: %v", err)
 	}
-	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited, session.Clips)
+	// A chat that lets its agent watch gives the model the screen as it
+	// is, not through the guard: a chat holds no sealed value a picture
+	// could show, and the computer's own setting still turns pictures off.
+	var look func(context.Context) (model.Image, error)
+	if s.Watch {
+		if !pictures() {
+			return protocol.OutcomeFailed, "the agent cannot watch the screen: " + errScreenshotsOff.Error()
+		}
+		look = func(ctx context.Context) (model.Image, error) { return lookAt(ctx, d) }
+	}
+	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited, session.Clips, look)
 	defer done()
 	if a == nil {
 		return protocol.OutcomeFailed, "a chat needs the agent: " + why
@@ -142,6 +154,26 @@ func chat(ctx context.Context, session *sessions.Session, d guard.Driver, v vaul
 	}
 	outcome, why := a.Chat(ctx, s.Instruction, session.Next)
 	return outcome, g.Scrub(why)
+}
+
+// lookAt takes a picture of the whole screen from driver d for a model to
+// see: a JPEG, as the screen's stream sends.
+func lookAt(ctx context.Context, d guard.Driver) (model.Image, error) {
+	ctx, cancel := context.WithTimeout(ctx, screenLimit)
+	defer cancel()
+	res, err := d.Call(ctx, "read_screen", map[string]any{})
+	if err != nil {
+		return model.Image{}, err
+	}
+	picture, err := pictureIn(res)
+	if err != nil {
+		return model.Image{}, err
+	}
+	frame, err := frameOf(picture)
+	if err != nil {
+		return model.Image{}, err
+	}
+	return model.Image{MediaType: "image/jpeg", Data: base64.StdEncoding.EncodeToString(frame)}, nil
 }
 
 // modelKeyFor reads the key of the model session s's agent runs on from

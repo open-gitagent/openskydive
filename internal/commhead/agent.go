@@ -98,7 +98,7 @@ type sessionAgent interface {
 // sent with none, the computer cannot run one, or the definition breaks a
 // rule. done removes gitagent's folder once the session has ended.
 func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKey string, g *guard.Guard, told func() []string, unread, stop func() bool,
-	waited func() time.Duration, clips func() [][]byte) (a sessionAgent, why string, done func()) {
+	waited func() time.Duration, clips func() [][]byte, look func(context.Context) (model.Image, error)) (a sessionAgent, why string, done func()) {
 	done = func() {}
 	harness := s.Agent.Harness
 	connector, name, _ := protocol.SplitModel(s.Agent.Model)
@@ -114,7 +114,7 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 		return nil, "its definition breaks a rule: " + strings.ReplaceAll(err.Error(), "\n", "; "), done
 	}
 	common := agentSession{guard: g, tools: ag.tools, limit: stepLimit, idle: ag.idle, lg: ag.lg,
-		told: told, unread: unread, clips: clips, stopAsked: stop, waited: waited, answers: s.Answers}
+		told: told, unread: unread, clips: clips, look: look, stopAsked: stop, waited: waited, answers: s.Answers}
 	if stop != nil {
 		common.sinceInput = ag.sinceInput
 	}
@@ -189,6 +189,9 @@ type agentSession struct {
 	// asked, each clip's place in told held by a note; nil when the
 	// session takes none.
 	clips func() [][]byte
+	// look takes a picture of the screen as it is now, for a live agent's
+	// model to watch it; nil when the chat does not let it.
+	look func(context.Context) (model.Image, error)
 	// unread reports whether told has something to give; nil when nobody
 	// can tell the agent anything.
 	unread func() bool

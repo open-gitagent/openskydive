@@ -129,6 +129,10 @@ step can type a model's key. Its settings, `COMMHEAD_OPENAI_URL` and
   asked to write down what it heard in each clip, and `Heard` gives the
   words as they come. The model does not wait for them: it hears the
   clip itself.
+- **Only the two newest pictures of the screen are kept**: `Watch` adds
+  the screen as it is now under an id of its own, and takes the oldest
+  out once a third is given. An old picture costs as much as a new one
+  and says nothing the newer do not.
 - **The service does not decide when a person has stopped speaking**: a
   clip is whole when it is given, so the service's own listening for
   silence is turned off.

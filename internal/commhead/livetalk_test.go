@@ -241,6 +241,38 @@ func TestASpokenClipIsHeardByTheModelItself(t *testing.T) {
 	}
 }
 
+// TestAChatThatWatchesShowsTheModelTheScreenAsItChanges checks a live
+// chat that lets its agent watch: the model is given a picture of the
+// screen before its answer, not again while the screen stays the same,
+// and again once it has changed.
+func TestAChatThatWatchesShowsTheModelTheScreenAsItChanges(t *testing.T) {
+	r := newLiveRig(t, []modelReply{{Call: "read_screen", Args: `{}`}, {Say: "Nothing moved."}, {Say: "A window opened."}})
+	screens := []string{"Zmlyc3Q=", "Zmlyc3Q=", "c2Vjb25k"}
+	r.agent.look = func(context.Context) (model.Image, error) {
+		now := screens[0]
+		if len(screens) > 1 {
+			screens = screens[1:]
+		}
+		return model.Image{MediaType: "image/jpeg", Data: now}, nil
+	}
+	told := [][]string{{"And now?"}}
+	outcome, why := r.agent.Chat(context.Background(), "What is on the screen?", func(context.Context) ([]string, error) {
+		if len(told) == 0 {
+			return nil, context.DeadlineExceeded
+		}
+		next := told[0]
+		told = told[1:]
+		return next, nil
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	items := r.service.sent("conversation.item.create")
+	if strings.Count(items, "The screen as it is now:") != 2 || strings.Count(items, "data:image/jpeg;base64,Zmlyc3Q=") != 1 || strings.Count(items, "data:image/jpeg;base64,c2Vjb25k") != 1 {
+		t.Errorf("the model was shown the screen as:\n%s", items)
+	}
+}
+
 // TestAStepIsTakenInTheLiveHarness checks a step handed to a live agent:
 // it is given the step's rules, a sealed value is swapped in on the way
 // to the driver and never reaches the service, and its RESULT line says

@@ -114,21 +114,31 @@ func screenStream(d *Driver) http.HandlerFunc {
 // writeFrame writes the PNG picture as one JPEG part of the stream, and
 // sends it on at once.
 func writeFrame(w http.ResponseWriter, picture []byte) error {
-	img, err := png.Decode(bytes.NewReader(picture))
+	frame, err := frameOf(picture)
 	if err != nil {
-		return fmt.Errorf("read the driver's picture: %w", err)
-	}
-	var frame bytes.Buffer
-	if err := jpeg.Encode(&frame, img, &jpeg.Options{Quality: frameQuality}); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", frame.Len()); err != nil {
+	if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame)); err != nil {
 		return err
 	}
-	if _, err := w.Write(append(frame.Bytes(), '\r', '\n')); err != nil {
+	if _, err := w.Write(append(frame, '\r', '\n')); err != nil {
 		return err
 	}
 	return http.NewResponseController(w).Flush()
+}
+
+// frameOf is the PNG picture as a JPEG of frameQuality, a fraction of its
+// bytes.
+func frameOf(picture []byte) ([]byte, error) {
+	img, err := png.Decode(bytes.NewReader(picture))
+	if err != nil {
+		return nil, fmt.Errorf("read the driver's picture: %w", err)
+	}
+	var frame bytes.Buffer
+	if err := jpeg.Encode(&frame, img, &jpeg.Options{Quality: frameQuality}); err != nil {
+		return nil, err
+	}
+	return frame.Bytes(), nil
 }
 
 // pictureIn is the picture in the driver's answer to read_screen: its PNG,

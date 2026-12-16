@@ -67,6 +67,10 @@ export function ChatForm({
   const [agent, setAgent] = useState("");
   const [task, setTask] = useState("");
   const [permissions, setPermissions] = useState<Permissions>("ask");
+  // watch is whether a live agent's model is given the screen as
+  // pictures; only a live agent can be.
+  const [watch, setWatch] = useState(false);
+  const live = agents.find((a) => a.id === agent)?.harness === "live";
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const chosenComputer = computers.find((c) => c.id === chosen);
@@ -86,7 +90,7 @@ export function ChatForm({
     setStarting(true);
     setError("");
     try {
-      const s = await startChat(chosen, agent, task.trim(), permissions);
+      const s = await startChat(chosen, agent, task.trim(), permissions, live && watch);
       keep(agentKey, agent);
       go(`/runs/${encodeURIComponent(s.id)}`);
     } catch (err) {
@@ -127,6 +131,18 @@ export function ChatForm({
           />
           <span className="hint">Leave it empty to start and message it later.</span>
         </label>
+        {live && (
+          <label className="choice">
+            <span className="check">
+              <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} />
+              Let the agent watch the screen
+            </span>
+            <span className="quiet small">
+              Its model is given a picture of the screen before each answer, so it sees what its tools do not read. The pictures go to the model's service,
+              are kept nowhere, and the choice is in the audit log.
+            </span>
+          </label>
+        )}
         <div className="field">
           <span>When it would send, submit, save or close</span>
           <div className="choices">

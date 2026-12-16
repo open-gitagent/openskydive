@@ -686,9 +686,10 @@ export function checkHealth(id: string): Promise<HealthCheck> {
 
 // startChat starts a chat on the computer with the agent, a run of no
 // workflow, with its first task in words, or "" for the agent to wait for
-// the person's first message, in the permission mode chosen.
-export function startChat(computer: string, agent: string, instruction: string, permissions: Permissions): Promise<Session> {
-  return call<Session>("POST", at("sessions"), { computer, mode: chat, agent, instruction, permissions });
+// the person's first message, in the permission mode chosen; watch lets a
+// live agent's model see the screen as pictures.
+export function startChat(computer: string, agent: string, instruction: string, permissions: Permissions, watch: boolean): Promise<Session> {
+  return call<Session>("POST", at("sessions"), { computer, mode: chat, agent, instruction, permissions, watch: watch || undefined });
 }
 
 // watchScreen reads the computer's screen as it changes, from one answer

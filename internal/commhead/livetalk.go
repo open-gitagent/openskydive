@@ -27,6 +27,9 @@ const liveRules = `Act at once: call the tool, and never say beforehand what you
 type liveTalk struct {
 	a    *ownAgent
 	open *model.Live
+	// shown is the last picture of the screen the model was given, in a
+	// chat that lets it watch.
+	shown string
 }
 
 // written writes each clip's words into the session's events once the
@@ -41,6 +44,26 @@ func (t *liveTalk) written() {
 			t.a.lg.Printf("write what the person said: %v", err)
 		}
 	}
+}
+
+// show gives the model the screen as it is now, in a chat that lets it
+// watch, when the screen has changed since the picture it was last
+// given. A picture that cannot be taken stops no answer: the agent still
+// has its tools to read the screen with.
+func (t *liveTalk) show(ctx context.Context) error {
+	if t.a.look == nil {
+		return nil
+	}
+	picture, err := t.a.look(ctx)
+	if err != nil {
+		t.a.lg.Printf("take a picture of the screen for the agent: %v", err)
+		return nil
+	}
+	if picture.Data == t.shown {
+		return nil
+	}
+	t.shown = picture.Data
+	return t.open.Watch(ctx, picture)
 }
 
 // hear gives the model the clips the person said since the agent last
@@ -116,6 +139,9 @@ const heardEvery = 50 * time.Millisecond
 // does not wait for the action the model was about to ask for.
 func (t *liveTalk) respond(ctx context.Context) (model.Reply, error) {
 	for {
+		if err := t.show(ctx); err != nil {
+			return model.Reply{}, err
+		}
 		answered := make(chan struct{})
 		go t.cancelWhenTold(ctx, answered)
 		reply, err := t.open.Respond(ctx)

@@ -448,8 +448,29 @@ func TestAChatStartsWithItsAgentAndAnyFirstTask(t *testing.T) {
 	c.mu.Lock()
 	took := c.took
 	c.mu.Unlock()
-	if took == nil || took.Instruction != "Open the bank app." || took.Workflow != nil || took.Agent.Model != "openai:gpt-5.5" {
+	if took == nil || took.Instruction != "Open the bank app." || took.Workflow != nil || took.Agent.Model != "openai:gpt-5.5" || took.Watch {
 		t.Errorf("the computer took %+v", took)
+	}
+	// Only a live agent watches the screen, and the choice is kept in the
+	// audit log.
+	watching := map[string]any{"computer": computerID, "mode": "chat", "agent": a.ID, "watch": true}
+	if status, got := do(t, srv, http.MethodPost, "/api/sessions", body(t, watching)); status != http.StatusBadRequest || !strings.Contains(got, "only a live agent watches the screen") {
+		t.Errorf("an agent that is not live was let watch: %d %s", status, got)
+	}
+	_, got = do(t, srv, http.MethodPost, "/api/agents", body(t, map[string]any{"model": "openai:gpt-realtime-2.1", "harness": "live", "files": operatorFiles(t)}))
+	watching["agent"] = decode[map[string]any](t, got)["id"]
+	c.mu.Lock()
+	c.stopped = true // the chat before has ended, so the computer is free
+	c.took = nil
+	c.mu.Unlock()
+	if status, got := do(t, srv, http.MethodPost, "/api/sessions", body(t, watching)); status != http.StatusCreated {
+		t.Fatalf("a chat that watches: %d %s", status, got)
+	}
+	c.mu.Lock()
+	took = c.took
+	c.mu.Unlock()
+	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); took == nil || !took.Watch || strings.Count(audit, "chat.watch") != 1 {
+		t.Errorf("the computer took %+v, and the audit log holds %s", took, audit)
 	}
 	c.mu.Lock()
 	c.took = nil
