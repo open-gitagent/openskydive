@@ -384,8 +384,8 @@ func (p parts) start(ctx context.Context, req startRequest) (store.Session, erro
 		payload.Agent = protocol.Agent{Model: a.Model, Name: a.Name, Version: strconv.Itoa(a.Version), Files: a.Files, Harness: a.Harness}
 	}
 	if req.Watch {
-		if payload.Agent.Harness != protocol.HarnessLive {
-			return store.Session{}, &badRequest{errors.New("only a live agent watches the screen: leave watch out, or choose an agent whose harness is live")}
+		if payload.Agent.Harness != protocol.HarnessLive && payload.Agent.Harness != protocol.HarnessOwn {
+			return store.Session{}, &badRequest{errors.New("an agent gitagent runs does not watch the screen: leave watch out, or choose an agent in the live harness or Comm Head's own loop")}
 		}
 		payload.Watch = true
 		// The screen goes to the agent's model service, so it is kept in

@@ -451,11 +451,11 @@ func TestAChatStartsWithItsAgentAndAnyFirstTask(t *testing.T) {
 	if took == nil || took.Instruction != "Open the bank app." || took.Workflow != nil || took.Agent.Model != "openai:gpt-5.5" || took.Watch {
 		t.Errorf("the computer took %+v", took)
 	}
-	// Only a live agent watches the screen, and the choice is kept in the
-	// audit log.
+	// An agent gitagent runs does not watch the screen, and the choice is
+	// kept in the audit log.
 	watching := map[string]any{"computer": computerID, "mode": "chat", "agent": a.ID, "watch": true}
-	if status, got := do(t, srv, http.MethodPost, "/api/sessions", body(t, watching)); status != http.StatusBadRequest || !strings.Contains(got, "only a live agent watches the screen") {
-		t.Errorf("an agent that is not live was let watch: %d %s", status, got)
+	if status, got := do(t, srv, http.MethodPost, "/api/sessions", body(t, watching)); status != http.StatusBadRequest || !strings.Contains(got, "an agent gitagent runs does not watch the screen") {
+		t.Errorf("an agent gitagent runs was let watch: %d %s", status, got)
 	}
 	_, got = do(t, srv, http.MethodPost, "/api/agents", body(t, map[string]any{"model": "openai:gpt-realtime-2.1", "harness": "live", "files": operatorFiles(t)}))
 	watching["agent"] = decode[map[string]any](t, got)["id"]
