@@ -120,8 +120,16 @@ computer.
   its program is `macos-window.m`, a window with the system's web view,
   compiled with the system's compiler, so nothing is carried. It runs the
   quick start's script and stops it on quit; a copy of the script left by
-  an app that crashed is stopped first. Its Window menu has Keep on Top,
-  which makes the window small and keeps it above every other program's.
+  an app that crashed is stopped first. It asks macOS for Accessibility
+  and Screen Recording itself as it starts, so they are listed under the
+  app's name, and first clears what macOS holds for an earlier build.
+  **The island**: the yellow button, the Window menu, or the page, when
+  the agent starts to work, moves the page into a small rounded panel at
+  the top of the screen, above every other program's windows, so the
+  window is not in the agent's way; a click there does not take the
+  keyboard from the program the agent works in. The page asks for it by
+  the message `osd` (`island`, `window`), and comes back as the whole
+  window when the agent asks the person to approve something.
 - **Windows, one `.exe`** (`cmd/openskydive`, `windows-launch.ps1`): the
   window is the system's browser, Edge, showing one page with no tabs or
   address bar and its own settings folder. The program's console window

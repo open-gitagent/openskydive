@@ -44,6 +44,12 @@ function lastOf(events: SessionEvent[], kind: string, keep: (e: SessionEvent) =>
 const onTop = (window as { documentPictureInPicture?: { requestWindow(size: { width: number; height: number }): Promise<Window> } })
   .documentPictureInPicture;
 
+// app is the program whose window shows this page, when the page is in
+// the product's own app and not in a browser: it is asked for the island,
+// a small panel kept above the other programs, or for the whole window.
+const app = (window as { webkit?: { messageHandlers?: { osd?: { postMessage(show: "island" | "window"): void } } } }).webkit
+  ?.messageHandlers?.osd;
+
 // Talk is one chat with the agent on the first computer, which on a
 // person's own computer is this one. The chat starts with the first thing
 // said or typed, with the agent the keys can run: the live agent when
@@ -52,9 +58,11 @@ const onTop = (window as { documentPictureInPicture?: { requestWindow(size: { wi
 // Setup screen first, and a chat already going is taken up, not started
 // twice.
 //
-// Keep on top moves the screen into a small window that stays above the
-// other programs, so the agent is spoken to and seen while it works in
-// them.
+// In the product's own app the screen moves into the island when the
+// agent starts to work, so its window is not in the agent's way, and
+// comes back as the whole window when the agent asks the person to
+// approve something. In a browser that can, Keep on top moves the screen
+// into a small window that stays above the other programs.
 export function Talk() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [computers, setComputers] = useState<Computer[] | null>(null);
@@ -109,6 +117,17 @@ export function Talk() {
 
   // The window kept on top goes when this screen does.
   useEffect(() => () => above?.close(), [above]);
+
+  const listens = chatListens(events);
+  const working = !!run && !ended && listens && !chatWaits(events);
+  const asked = events.filter((e) => e.kind === "approval_asked").length > events.filter((e) => e.kind === "approval_answered").length;
+  useEffect(() => {
+    if (asked) {
+      app?.postMessage("window");
+    } else if (working) {
+      app?.postMessage("island");
+    }
+  }, [working, asked]);
 
   if (!setup || !computers || !agents) {
     return <p className="notice">{error || "Getting ready…"}</p>;
@@ -186,8 +205,6 @@ export function Talk() {
     setAbove(w);
   }
 
-  const listens = chatListens(events);
-  const working = !!run && !ended && listens && !chatWaits(events);
   const said = lastOf(events, "person_message", (e) => e.text !== spoken);
   const answer = lastOf(events, "message");
   const stopped = events.at(-1)?.kind === "agent_waiting" ? lastOf(events.slice(-4), "task_stopped") : undefined;
@@ -245,7 +262,7 @@ export function Talk() {
           </button>
         )}
         {run && !above && (
-          <a className="small" href={`#/runs/${encodeURIComponent(run)}`}>
+          <a className="small window-only" href={`#/runs/${encodeURIComponent(run)}`}>
             Details
           </a>
         )}
@@ -253,6 +270,16 @@ export function Talk() {
           <button className="quiet small" onClick={float} title="Show this in a small window that stays above other programs">
             Keep on top
           </button>
+        )}
+        {app && (
+          <>
+            <button className="quiet small window-only" onClick={() => app.postMessage("island")} title="Show this as a small panel above other programs">
+              Island
+            </button>
+            <button className="quiet small island-only" onClick={() => app.postMessage("window")} title="Show the whole window">
+              Open
+            </button>
+          </>
         )}
       </div>
       {blocked && <p className="notice">{blocked}</p>}

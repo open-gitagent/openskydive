@@ -50,7 +50,10 @@ chat's message box. One click starts listening, the next stops. While it
 listens, each thing said is sent when the person has been quiet for 1.2
 seconds after it, and the microphone goes on listening for the next, so
 nobody waits for a click to be heard; a recording in which nobody spoke
-is dropped. The words are added to what the box holds, or the clip goes
+is dropped. A sound is speech once it was louder than the room's own
+noise for 0.3 seconds, and for 0.6 seconds while the agent works, as
+what is sent then stops what the agent is doing: a key, a click or a
+cough is shorter. The words are added to what the box holds, or the clip goes
 straight to a live agent. It is not shown in a browser that cannot
 record, which is any page loaded over http from another computer.
 

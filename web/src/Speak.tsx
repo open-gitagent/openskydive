@@ -17,11 +17,18 @@ const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevic
 const clipRate = 24000;
 const clipSeconds = 30;
 
-// loud is the loudness, from 0 to 1, above which the person is taken to
-// be speaking, and quietFor how many milliseconds of quiet end what they
-// were saying.
+// loud is the least loudness, from 0 to 1, above which the person is
+// taken to be speaking, and quietFor how many milliseconds of quiet end
+// what they were saying.
 const loud = 0.02;
 const quietFor = 1200;
+
+// A sound is speech once it was loud for this many looks, a tenth of a
+// second each: a key, a click or a cough is shorter. While the agent
+// works it takes more, as what is sent then stops what the agent is
+// doing.
+const looksForSpeech = 3;
+const looksToInterrupt = 6;
 
 // clipOf turns a recording into the clip a live agent's model hears: one
 // channel of 16-bit samples, clipRate a second, the low byte first, in
@@ -99,8 +106,8 @@ export function Speak({
   // hush ends the listening under way; null while not listening.
   const hush = useRef<(() => void) | null>(null);
   // The newest of what the page gave, for a recording that ends later.
-  const given = useRef({ onWords, onClip });
-  given.current = { onWords, onClip };
+  const given = useRef({ onWords, onClip, busy });
+  given.current = { onWords, onClip, busy };
 
   // A person who leaves the chat while speaking is no longer heard, and
   // what they said last goes nowhere.
@@ -133,9 +140,11 @@ export function Speak({
   // stopped. Each thing said is sent when the person has been quiet for
   // quietFor after it, and the microphone goes on listening for the next.
   //
-  // The microphone's loudness is looked at ten times a second: above
-  // loud, the person is speaking. A recording in which nobody spoke is
-  // dropped, and begun again every clipSeconds so that none grows long.
+  // The microphone's loudness is looked at ten times a second. It is
+  // loud when above loud and above three times the room's own noise,
+  // which is followed while nobody speaks; loud for long enough, it is
+  // speech. A recording in which nobody spoke is dropped, and begun again
+  // every clipSeconds so that none grows long.
   async function listen() {
     setProblem("");
     let stream: MediaStream;
@@ -154,6 +163,8 @@ export function Speak({
     const samples = new Float32Array(meter.fftSize);
     let rec: MediaRecorder;
     let spoke = false;
+    let loudLooks = 0;
+    let room = 0;
     let began = 0;
     let first = 0;
     let quietSince = 0;
@@ -184,6 +195,7 @@ export function Speak({
         }
       };
       spoke = false;
+      loudLooks = 0;
       began = Date.now();
       rec = mine;
       mine.start();
@@ -191,12 +203,20 @@ export function Speak({
     const look = window.setInterval(() => {
       meter.getFloatTimeDomainData(samples);
       const now = Date.now();
-      if (Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) > loud) {
-        if (!spoke) {
+      const level = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+      if (level > Math.max(loud, room * 3)) {
+        if (loudLooks === 0) {
           first = now;
         }
-        spoke = true;
+        loudLooks++;
         quietSince = now;
+        spoke = spoke || loudLooks >= (given.current.busy ? looksToInterrupt : looksForSpeech);
+      } else {
+        room = room * 0.95 + level * 0.05;
+        // A short sound followed by quiet was no speech.
+        if (!spoke && now - quietSince > quietFor) {
+          loudLooks = 0;
+        }
       }
       const ended = spoke ? now - quietSince > quietFor : now - began > clipSeconds * 1000;
       if (ended && rec.state === "recording") {

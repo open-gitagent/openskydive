@@ -1,6 +1,8 @@
 // The program OpenSkydive.app runs: a window of its own that shows the
 // Console's page, with the Console and Comm Head started behind it and
-// stopped when it quits.
+// stopped when it quits. The page also fits the island, a small panel at
+// the top of the screen that stays above the other programs while the
+// agent works in them.
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
@@ -10,14 +12,29 @@
 static NSString *const console = @"127.0.0.1:47800";
 static NSString *const commhead = @"127.0.0.1:47880";
 
-// App is the application: its window, the page in it, and the quick
-// start's script that runs the Console and Comm Head.
-@interface App : NSObject <NSApplicationDelegate, WKUIDelegate>
+// Island is the island's panel. A panel with no title bar takes no keys
+// unless it says it can, and the page's line to type on needs them.
+@interface Island : NSPanel
+@end
+
+@implementation Island
+
+// canBecomeKeyWindow lets the person type into the island.
+- (BOOL)canBecomeKeyWindow {
+	return YES;
+}
+
+@end
+
+// App is the application: its window, its island, the page that is in
+// one of the two, and the quick start's script that runs the Console and
+// Comm Head.
+@interface App : NSObject <NSApplicationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property NSWindow *window;
+@property Island *island;
 @property WKWebView *page;
 @property NSTask *services;
 @property NSString *home;
-@property NSRect usual;
 @end
 
 @implementation App
@@ -31,16 +48,24 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	// a page may do only when sound needs no click first.
 	WKWebViewConfiguration *with = [WKWebViewConfiguration new];
 	with.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+	// The page asks for the island or the window by a message named osd.
+	[with.userContentController addScriptMessageHandler:self name:@"osd"];
 	self.page = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:with];
 	self.page.UIDelegate = self;
+	self.page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
 	self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1100, 760)
 	                                          styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
 	                                            backing:NSBackingStoreBuffered
 	                                              defer:NO];
 	self.window.title = @"OpenSkydive";
-	self.window.contentView = self.page;
 	[self.window center];
+	// The yellow button puts the page in the island, not in the Dock.
+	NSButton *yellow = [self.window standardWindowButton:NSWindowMiniaturizeButton];
+	yellow.target = self;
+	yellow.action = @selector(showIsland:);
+	[self buildIsland];
+	[self put:self.page in:self.window.contentView];
 	[self.window makeKeyAndOrderFront:nil];
 	[NSApp activateIgnoringOtherApps:YES];
 
@@ -145,8 +170,9 @@ static NSString *const commhead = @"127.0.0.1:47880";
 
 // applicationShouldTerminateAfterLastWindowClosed makes closing the
 // window quit the app: with no page open nobody could speak to the agent.
+// The window hidden while the island shows is not closed.
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {
-	return YES;
+	return !self.island.visible;
 }
 
 // applicationWillTerminate stops the services with the app.
@@ -156,22 +182,80 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	}
 }
 
-// keepOnTop makes the window small and keeps it above every other
-// program's, in full screen too, so the agent is spoken to and seen while
-// it works in them; chosen again, it gives the window its size back.
-- (void)keepOnTop:(NSMenuItem *)item {
-	BOOL on = item.state != NSControlStateValueOn;
-	item.state = on ? NSControlStateValueOn : NSControlStateValueOff;
-	self.window.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel;
-	self.window.collectionBehavior = on ? NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary : NSWindowCollectionBehaviorDefault;
-	if (!on) {
-		[self.window setFrame:self.usual display:YES animate:YES];
+// buildIsland makes the island: a small rounded panel with no title bar,
+// at the top of the screen in the middle, above every other program's
+// windows, in full screen and on every desktop too. A click on it does
+// not take the keyboard from the program the agent works in.
+- (void)buildIsland {
+	NSSize size = NSMakeSize(480, 190);
+	NSRect screen = NSScreen.mainScreen.visibleFrame;
+	NSRect at = NSMakeRect(NSMidX(screen) - size.width / 2, NSMaxY(screen) - size.height - 6, size.width, size.height);
+	self.island = [[Island alloc] initWithContentRect:at styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+	self.island.level = NSStatusWindowLevel;
+	self.island.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+	self.island.hidesOnDeactivate = NO;
+	self.island.becomesKeyOnlyIfNeeded = YES;
+	self.island.opaque = NO;
+	self.island.backgroundColor = NSColor.clearColor;
+	self.island.hasShadow = YES;
+	self.island.contentView.wantsLayer = YES;
+	self.island.contentView.layer.cornerRadius = 26;
+	self.island.contentView.layer.masksToBounds = YES;
+	self.island.contentView.layer.backgroundColor = [NSColor colorWithRed:0.12 green:0.125 blue:0.133 alpha:1].CGColor;
+}
+
+// put moves the page into holder and has it fill it.
+- (void)put:(NSView *)page in:(NSView *)holder {
+	[page removeFromSuperview];
+	page.frame = holder.bounds;
+	[holder addSubview:page];
+}
+
+// showIsland moves the page into the island and hides the window, and
+// tells the page, which goes to its Talk screen and shows only the orb,
+// what the agent says and the line to type on. The page is one and the same, so what it hears
+// and shows goes on without a break.
+- (void)showIsland:(id)sender {
+	if (self.island.visible) {
 		return;
 	}
-	self.usual = self.window.frame;
-	NSRect screen = self.window.screen.visibleFrame;
-	NSSize small = NSMakeSize(460, 400);
-	[self.window setFrame:NSMakeRect(NSMidX(screen) - small.width / 2, NSMaxY(screen) - small.height, small.width, small.height) display:YES animate:YES];
+	[self put:self.page in:self.island.contentView];
+	[self.page evaluateJavaScript:@"if (!location.hash.startsWith('#/talk')) { location.hash = '#/talk'; } document.documentElement.dataset.island = 'on'" completionHandler:nil];
+	[self.island orderFrontRegardless];
+	[self.window orderOut:nil];
+}
+
+// showWindow moves the page back into the window and hides the island.
+- (void)showWindow:(id)sender {
+	BOOL small = self.island.visible;
+	if (small) {
+		[self put:self.page in:self.window.contentView];
+		[self.page evaluateJavaScript:@"delete document.documentElement.dataset.island" completionHandler:nil];
+	}
+	[self.window makeKeyAndOrderFront:nil];
+	[NSApp activateIgnoringOtherApps:YES];
+	if (small) {
+		[self.island orderOut:nil];
+	}
+}
+
+// userContentController:didReceiveScriptMessage: does what the page asks
+// for: "island" when the agent starts to work, so the window is out of
+// its way, and "window" when the person asks for it or must answer
+// something that needs room.
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+	if ([message.body isEqual:@"island"]) {
+		[self showIsland:nil];
+	} else if ([message.body isEqual:@"window"]) {
+		[self showWindow:nil];
+	}
+}
+
+// applicationShouldHandleReopen brings the window back at a click on the
+// app in the Dock, where a person looks for a window they cannot see.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+	[self showWindow:nil];
+	return NO;
 }
 
 // reload reads the page again.
@@ -193,11 +277,12 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
 	[edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
 	NSMenu *window = [[NSMenu alloc] initWithTitle:@"Window"];
-	NSMenuItem *top = [window addItemWithTitle:@"Keep on Top" action:@selector(keepOnTop:) keyEquivalent:@"t"];
-	top.target = self;
+	NSMenuItem *small = [window addItemWithTitle:@"Show as Island" action:@selector(showIsland:) keyEquivalent:@"m"];
+	small.target = self;
+	NSMenuItem *whole = [window addItemWithTitle:@"Show Window" action:@selector(showWindow:) keyEquivalent:@"0"];
+	whole.target = self;
 	NSMenuItem *again = [window addItemWithTitle:@"Reload" action:@selector(reload:) keyEquivalent:@"r"];
 	again.target = self;
-	[window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
 	[window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
 	for (NSMenu *menu in @[app, edit, window]) {
 		NSMenuItem *holder = [bar addItemWithTitle:menu.title action:nil keyEquivalent:@""];

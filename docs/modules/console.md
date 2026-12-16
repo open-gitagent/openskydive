@@ -178,7 +178,8 @@ of another site and does not redraw in another face.
   asks for, Stop, End chat and Details, which opens the chat's full
   screen. A chat already going on the computer is taken up, and one that
   ended is left. Keep on top moves the screen into a small window that
-  stays above other programs, where the browser has one. A Console with
+  stays above other programs, where the browser has one; in the Mac app
+  the screen moves into the island when the agent starts to work. A Console with
   a key file and no key shows Setup first. The computer's health is
   checked as the screen opens.
 - **Setup** (`#/setup`): the key for OpenAI or Claude, each checked and

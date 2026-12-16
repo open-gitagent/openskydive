@@ -19,7 +19,7 @@ import (
 // liveRules are what a live agent is told after its other rules: a
 // real-time model tends to say what it is about to do before each action,
 // which a person waits through.
-const liveRules = `Act at once: call the tool, and never say beforehand what you are about to do.`
+const liveRules = `Act at once: call the tool, and never say beforehand what you are about to do. Say nothing between tool calls either. Speak only when the task is done or you need the person, in one short sentence.`
 
 // liveTalk is one open conversation of agent a with its real-time model.
 // The service keeps what was said, and drops the oldest of it by itself
