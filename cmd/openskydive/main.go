@@ -4,8 +4,8 @@
 // Command openskydive holds the Console, Comm Head, the driver and the
 // Console's page for one Windows computer. Opened, it unpacks them under
 // the person's own application folder, once for each version, and starts
-// them there through the quick start's script; the page it opens asks
-// for the model's key the first time.
+// them there through the quick start's script; the window it opens asks
+// for the model's key the first time, and closing it stops them.
 //
 // The release script puts the programs in payload/ before it builds this
 // one (deploy/release/windows-exe.sh); built without them, it holds
@@ -45,7 +45,9 @@ func main() {
 }
 
 // start unpacks the payload into this version's folder and runs its
-// launch script in this window until the person stops it.
+// launch script until the person closes the window it opens. The script
+// runs with this program's console window hidden, and says what goes
+// wrong itself.
 func start() error {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -63,7 +65,7 @@ func start() error {
 	if _, err := os.Stat(launch); err != nil {
 		return fmt.Errorf("this build holds no programs to start: %w", err)
 	}
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", launch)
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", launch)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("run %s: %w", launch, err)

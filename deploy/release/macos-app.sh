@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds OpenSkydive.app and a .dmg that holds it, for this Mac's
 # processor: the Console, Comm Head and the driver for one person's own
-# computer, started by opening the app.
+# computer, started by opening the app, which shows the page in a window
+# of its own (macos-window.m).
 #
 #	sh deploy/release/macos-app.sh <version>
 #
@@ -26,8 +27,10 @@ mkdir -p "$app/Contents/MacOS" "$res/bin" "$res/web" "$res/agents" "$res/deploy/
 go build -trimpath -ldflags "-X main.version=$version" -o "$res/bin/" "$root/cmd/commhead" "$root/cmd/console" "$root/cmd/desktop-driver"
 cp -R "$root/web/dist" "$res/web/dist"
 cp "$root/deploy/quickstart/quickstart.sh" "$res/deploy/quickstart/"
-cp "$root/deploy/release/macos-launch.sh" "$app/Contents/MacOS/OpenSkydive"
-chmod +x "$app/Contents/MacOS/OpenSkydive"
+# clang names Intel's processor its own way.
+[ "$arch" = amd64 ] && built=x86_64 || built=$arch
+clang -fobjc-arc -O2 -arch "$built" -mmacosx-version-min=13.0 -framework Cocoa -framework WebKit \
+	-o "$app/Contents/MacOS/OpenSkydive" "$root/deploy/release/macos-window.m"
 python3 - "$root/agents/operator" >"$res/agents/operator.json" <<'PY'
 import json, pathlib, sys
 folder = pathlib.Path(sys.argv[1])
@@ -46,7 +49,8 @@ cat >"$app/Contents/Info.plist" <<PLIST
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$version</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
-	<key>LSUIElement</key><true/>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSMicrophoneUsageDescription</key><string>OpenSkydive hears the tasks you speak.</string>
 </dict>
 </plist>

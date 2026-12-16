@@ -109,6 +109,25 @@ person installs them is `docs/install.md`.
   password is letters and digits alone, as it goes into the Console's URL
   for it; Postgres is not published.
 
+**The apps for one person's own computer** open a window of their own,
+never a tab in the browser, and closing it stops everything they
+started. Both listen on ports of their own (`127.0.0.1:47800` for the
+Console, `47880` for Comm Head), since 8000 and 8080 are often held by
+another program, and show the page only once the Console holds the
+computer.
+
+- **macOS, `OpenSkydive.app` in a `.dmg`** (`deploy/release/macos-app.sh`):
+  its program is `macos-window.m`, a window with the system's web view,
+  compiled with the system's compiler, so nothing is carried. It runs the
+  quick start's script and stops it on quit; a copy of the script left by
+  an app that crashed is stopped first. Its Window menu has Keep on Top,
+  which makes the window small and keeps it above every other program's.
+- **Windows, one `.exe`** (`cmd/openskydive`, `windows-launch.ps1`): the
+  window is the system's browser, Edge, showing one page with no tabs or
+  address bar and its own settings folder. The program's console window
+  is hidden, and what goes wrong is said in a message box. With no Edge
+  the page opens in the person's browser, and a message box stops it.
+
 ## Decided in the design check
 
 - **Started at sign-in, never a system service**: a service runs outside
