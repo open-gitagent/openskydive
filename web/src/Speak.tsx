@@ -49,8 +49,9 @@ async function clipOf(recording: Blob): Promise<string> {
 // stops, and the words said are given to onWords, which sends them or
 // shows them in the message box. With onClip, the recording is first
 // offered as a clip, for an agent whose model hears it itself; the words
-// are read from it only when onClip does not take it. It shows nothing in
-// a browser that cannot record.
+// are read from it only when onClip does not take it. Ctrl+Shift+Space
+// does what the click does, from anywhere on the page, so a task is said
+// without the mouse. It shows nothing in a browser that cannot record.
 export function Speak({
   disabled,
   onWords,
@@ -123,6 +124,35 @@ export function Speak({
     setState("listening");
   }
 
+  // toggle starts listening, or stops it; it does nothing while the
+  // words of the last recording are still being read.
+  function toggle() {
+    if (disabled || state === "reading") {
+      return;
+    }
+    if (state === "listening") {
+      recorder.current?.stop();
+    } else {
+      listen();
+    }
+  }
+  // The key calls the newest toggle, which knows whether it listens.
+  const press = useRef(toggle);
+  press.current = toggle;
+  useEffect(() => {
+    if (!canRecord) {
+      return;
+    }
+    const pressed = (e: KeyboardEvent) => {
+      if (e.code === "Space" && e.ctrlKey && e.shiftKey && !e.repeat) {
+        e.preventDefault();
+        press.current();
+      }
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, []);
+
   if (!canRecord) {
     return null;
   }
@@ -131,11 +161,17 @@ export function Speak({
       <button
         type="button"
         className={state === "listening" ? "small primary" : "small quiet"}
-        onClick={() => (state === "listening" ? recorder.current?.stop() : listen())}
+        onClick={toggle}
         disabled={disabled || state === "reading"}
         aria-pressed={state === "listening"}
         aria-label={state === "listening" ? "Stop listening" : "Speak a message"}
-        title={state === "listening" ? "Listening: click to stop" : state === "reading" ? "Reading what was said" : "Speak a message"}
+        title={
+          state === "listening"
+            ? "Listening: click or press Ctrl+Shift+Space to stop"
+            : state === "reading"
+              ? "Reading what was said"
+              : "Speak a message (Ctrl+Shift+Space)"
+        }
       >
         <Icon name={state === "listening" ? "stop" : "mic"} />
       </button>
