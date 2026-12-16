@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { hearSpeech } from "./api";
+import { talkKeyPressed } from "./follow";
 import { Icon } from "./Icon";
 import { errorText } from "./ui";
 
@@ -45,13 +46,28 @@ async function clipOf(recording: Blob): Promise<string> {
   }
 }
 
+// beep sounds a short tone, so a person who starts or stops listening
+// with the computer's talk key hears it without seeing the page.
+function beep(pitch: number) {
+  const audio = new AudioContext();
+  const tone = audio.createOscillator();
+  const gain = audio.createGain();
+  tone.frequency.value = pitch;
+  gain.gain.value = 0.08;
+  tone.connect(gain).connect(audio.destination);
+  tone.onended = () => audio.close();
+  tone.start();
+  tone.stop(audio.currentTime + 0.12);
+}
+
 // Speak is the microphone button: one click starts listening, the next
 // stops, and the words said are given to onWords, which sends them or
 // shows them in the message box. With onClip, the recording is first
 // offered as a clip, for an agent whose model hears it itself; the words
 // are read from it only when onClip does not take it. Ctrl+Shift+Space
 // does what the click does, from anywhere on the page, so a task is said
-// without the mouse. It shows nothing in a browser that cannot record.
+// without the mouse; and the computer's talk key, tapped twice, starts
+// listening from any program, until its next press stops it. It shows nothing in a browser that cannot record.
 export function Speak({
   disabled,
   onWords,
@@ -151,6 +167,25 @@ export function Speak({
     };
     window.addEventListener("keydown", pressed);
     return () => window.removeEventListener("keydown", pressed);
+  }, []);
+
+  // The computer's talk key starts listening and stops it, each with a
+  // tone; a start while listening, or a stop while not, does nothing.
+  const listens = useRef(false);
+  listens.current = state === "listening";
+  useEffect(() => {
+    if (!canRecord) {
+      return;
+    }
+    const pressed = (e: Event) => {
+      const start = (e as CustomEvent<string>).detail === "start";
+      if (start !== listens.current) {
+        beep(start ? 880 : 440);
+        press.current();
+      }
+    };
+    window.addEventListener(talkKeyPressed, pressed);
+    return () => window.removeEventListener(talkKeyPressed, pressed);
   }, []);
 
   if (!canRecord) {

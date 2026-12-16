@@ -375,6 +375,45 @@ func TestARestartKeepsEndedSessionsAndClosesOnesCutShort(t *testing.T) {
 	}
 }
 
+// TestTheTalkKeyIsWrittenForTheSessionAnAgentListensIn checks TalkKey: a
+// press is written into the running session's events once an agent
+// listens in it, as a start or a stop, and does nothing before that or
+// with no session running.
+func TestTheTalkKeyIsWrittenForTheSessionAnAgentListensIn(t *testing.T) {
+	step := make(chan struct{})
+	c, _ := open(t, func(ctx context.Context, s *Session) (string, string) {
+		step <- struct{}{}
+		<-step
+		s.Listen(func(words string) string { return words })
+		step <- struct{}{}
+		<-step
+		return protocol.OutcomeDone, "heard"
+	})
+	if c.TalkKey(true) {
+		t.Error("the key did something with no session running")
+	}
+	c.Start(sent("s1"))
+	<-step
+	if c.TalkKey(true) {
+		t.Error("the key did something before an agent listened")
+	}
+	step <- struct{}{}
+	<-step
+	if !c.TalkKey(true) || !c.TalkKey(false) {
+		t.Error("the key did nothing in a session an agent listens in")
+	}
+	step <- struct{}{}
+	var pressed []string
+	for _, e := range ended(t, c, "s1") {
+		if e.Kind == protocol.KindTalkKey {
+			pressed = append(pressed, e.Text)
+		}
+	}
+	if !slices.Equal(pressed, []string{"start", "stop"}) {
+		t.Errorf("the events hold the presses %q", pressed)
+	}
+}
+
 // TestAClipIsKeptForAnAgentThatTakesClips checks a message said as a clip:
 // an agent that reads typed words alone refuses it; one that takes clips
 // is given it once, as it was said, with a note in its place among the

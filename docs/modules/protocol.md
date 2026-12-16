@@ -50,6 +50,7 @@ Each has an `id`, a time `at`, a `kind`, and the fields of its kind:
 | `session_paused`, `session_resumed` | A person paused the session, or it came to a step of its `pause_at`, and it stopped before its next step, named in `step`; and a person resumed it |
 | `person_message` | What a person told the session's agent; `text`. In a chat, the instruction, when there is one, is the first, and each after is the agent's next task |
 | `agent_waiting` | A chat's agent is done with its turn and waits for the person |
+| `talk_key` | The person at the computer pressed its talk key: `text` is `start` when two taps ask the page that holds the microphone to listen, `stop` when the next press ends it |
 | `task_stopped` | A person's stop of a chat's task took effect: the agent's next action, `tool`, was not made, and its turn ends |
 | `usage` | What one turn of the agent used of its model: `usage` holds `input_tokens`, `output_tokens`, `requests` and, when the agent's harness knows the model's price, `cost_usd` |
 | `row_done` | A row finished: `done`, `failed`, `stopped`, `skipped` (a person left it) or `needs_person` |

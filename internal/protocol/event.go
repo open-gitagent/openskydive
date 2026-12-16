@@ -40,6 +40,10 @@ const (
 	// KindTaskStopped is a person's stop of a chat's task taking effect:
 	// the agent's next action was not made, and its turn ends.
 	KindTaskStopped = "task_stopped"
+	// KindTalkKey is the person at the computer pressing its talk key,
+	// for the page that holds the microphone: its Text is TalkStart when
+	// two taps ask it to listen, and TalkStop when the next press ends it.
+	KindTalkKey = "talk_key"
 	// KindUsage is what one turn of the session's agent used of its model.
 	KindUsage        = "usage"
 	KindRowDone      = "row_done"
@@ -52,6 +56,12 @@ const (
 	// task in a chat, once the task has ended: each action as a recording
 	// keeps one, for a person to make a workflow's.
 	KindAgentDid = "agent_did"
+)
+
+// What a talk_key event asks of the page that holds the microphone.
+const (
+	TalkStart = "start"
+	TalkStop  = "stop"
 )
 
 // The decisions an event or an approval carries: a person's approve or

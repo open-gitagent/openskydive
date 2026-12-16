@@ -64,6 +64,9 @@ folder.
   the agent waited being dropped as `Next` gives the next task.
 - `Log`: `Append`, `After(id)`, `Wait(ctx, id)`, `Ended()`.
 
+- **The talk key**: `Computer.TalkKey(start)` writes a `talk_key` event
+  into the running session an agent listens in, for the page that holds
+  the microphone, and does nothing when there is none.
 - **Speech as sound**: `TakeClips()` says the session's agent takes a
   person's speech as sound, and `Clips()` gives it the clips said since
   it last asked, once each. A clip's place among the person's words

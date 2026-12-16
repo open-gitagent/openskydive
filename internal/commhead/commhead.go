@@ -97,6 +97,9 @@ func Serve(ctx context.Context, cfg Config, lg *log.Logger) error {
 		return fmt.Errorf("open the sessions in %s: %w", cfg.SessionsDir, err)
 	}
 	defer c.Close()
+	// A person at the computer starts and stops speaking to the chat's
+	// agent with the talk key, whichever program is in front.
+	go watchTalkKey(ctx, talkKey, func(start bool) { c.TalkKey(start) })
 	// An event stream waits for its session's next event, which may never
 	// come: every request's context ends as the server shuts down, so no
 	// stream holds the shutdown up. The Console reads the rest on its

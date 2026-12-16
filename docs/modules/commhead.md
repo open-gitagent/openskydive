@@ -97,7 +97,27 @@ person used the mouse or keyboard, and the turn ends as a person's stop
 ends it. What they typed for the agent meanwhile is its next task. The
 system does not tell a person's input from the driver's, which is why the
 agent's last action is the mark; a workflow's session is not stopped this
-way.
+way. Input in the first three seconds after a task was given is no touch
+either (`handOver`): a person at the computer itself clicks the
+microphone or presses Enter to give the task, and their hand is still on
+the mouse a moment later.
+On macOS a touch is a key, a mouse button or the scroll wheel: moving the
+mouse alone takes nothing back, so a hand resting on it while the agent
+works stops no task. Windows counts a move too, as its system does not
+say which it was.
+
+**The talk key starts and stops listening.** On macOS, Fn tapped twice in
+a row asks the page that holds the microphone to listen, whichever
+program is in front, and the next press of Fn ends it and sends what was
+said. Comm Head looks at the key every 15 ms (`talkkey.go`,
+`talkkey_darwin.go`): the system gives a key's state, and how long ago a
+key that types was last pressed, without leave to watch the keyboard, so
+no key a person types is read. A press held longer than a tap, or with
+another key, is Fn's ordinary use and starts nothing. The press is
+written into the running chat's events as `talk_key`, which the page
+follows; with no chat an agent listens in, or no page open on it, the key
+does nothing. Windows and Linux have no talk key yet: Fn is not a key
+those systems are told of.
 
 **Inside: `Driver`.** The guard reaches the driver only through it, and the
 runner only through the guard.
@@ -265,6 +285,7 @@ next start.
 | `agent.go` | Which harness runs a session's agent (`agentFor`: gitagent, or Comm Head's own loop where it is asked for or gitagent is not installed), the rules each is given, and what both share (`agentSession`: text hidden by the guard, a row's answer, a person's stop, the guarded tool answers, a chat's loop) |
 | `ownagent.go` | Comm Head's own loop: the agent's turns over its model's completions with the driver's tools, its conversation kept within bounds (`trim`) (the gitagent note) |
 | `input_darwin.go`, `input_windows.go`, `input_linux.go` | How long ago the mouse or keyboard was last used, as each system says it |
+| `talkkey.go`, `talkkey_darwin.go`, `talkkey_windows.go`, `talkkey_linux.go` | The talk key: its taps told from its other uses (`taps`), watched while Comm Head runs (`watchTalkKey`), read as each system gives it |
 | `livetalk.go` | The live harness: the own loop's turns over one open connection to a real-time model (`model.Live`), a tool's picture shown after its result |
 | `did.go` | What the agent did for a step, kept whole or not at all, or for a chat's task, as a recording keeps a person's actions (the gitagent note) |
 | `play.go` | What a session plays: its workflow, parsed and bound, its secrets read from the vault, played by the runner through the guard; or its instruction, as a chat with its agent (the gitagent note); why one it cannot play ends failed |
@@ -375,3 +396,8 @@ file ending.
   uses a pretend capture.
 - **No relay for the video**: a browser that cannot reach the computer's
   own addresses gets no video, only the pictures.
+- **The talk key is not checked on a real keyboard by a test**: its taps
+  are tested on a pretend key; that the system reports Fn as the code
+  reads it is checked by hand on a Mac. macOS may itself start dictation
+  on two presses of Fn, where that shortcut is turned on in the
+  keyboard's settings.

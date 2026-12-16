@@ -133,6 +133,10 @@ _Avoid_: automation id, element id (a token is not an id), selector
 One play of a workflow (or of an agent's instruction) on one computer, with its events. The page and the audit log (`run.start`) call a session that plays a workflow a **run**, as people do; the code and the API say session.
 _Avoid_: job, execution
 
+**Talk key**:
+The key a person at the computer taps twice to start speaking to a chat's agent, and presses once more to stop: Fn on macOS.
+_Avoid_: hotkey, shortcut
+
 **Steer**:
 A person's say in a running session, from its page: pause it, resume it, play one step, skip a row, tell the agent something, or stop the agent's task.
 _Avoid_: control (that is the recording panel's), intervene

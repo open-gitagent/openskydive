@@ -579,6 +579,35 @@ func (c *Computer) Steer(id string, st protocol.Steer) error {
 	return s.steer(st)
 }
 
+// TalkKey writes into the running session's events that the person
+// pressed the computer's talk key, to start listening or to stop, for
+// the page that holds the microphone. It reports false, and writes
+// nothing, when no agent listens in a session running here: the key then
+// does nothing.
+func (c *Computer) TalkKey(start bool) bool {
+	c.mu.Lock()
+	var s *Session
+	if h := c.sessions[c.running]; h != nil {
+		s = h.s
+	}
+	c.mu.Unlock()
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	listens := s.listen != nil
+	s.mu.Unlock()
+	if !listens {
+		return false
+	}
+	text := protocol.TalkStop
+	if start {
+		text = protocol.TalkStart
+	}
+	_, err := s.Emit(protocol.Event{Kind: protocol.KindTalkKey, Text: text})
+	return err == nil
+}
+
 // Answer hands a person's answer to the approval of the session with id
 // that waits for it.
 func (c *Computer) Answer(id string, a protocol.Approval) error {

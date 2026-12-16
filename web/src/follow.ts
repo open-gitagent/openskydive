@@ -18,6 +18,12 @@ export const rowLeft = "a person left the row";
 // on again; it is not told when the Console asks for its access token, as
 // the frame then asks the person and shows the screen afresh. A run the
 // Console does not have is not asked for again.
+// talkKeyPressed is the page's own event for a press of the computer's
+// talk key, its detail "start" or "stop"; talkKeyFresh is how old, in
+// milliseconds, a press may be and still count.
+export const talkKeyPressed = "osd-talk-key";
+const talkKeyFresh = 5000;
+
 export function useRun(id: string, onError: (words: string) => void): { session: Session | null; events: SessionEvent[] } {
   const [session, setSession] = useState<Session | null>(null);
   const [events, setEvents] = useState<SessionEvent[]>([]);
@@ -52,6 +58,12 @@ export function useRun(id: string, onError: (words: string) => void): { session:
             (e) => {
               after = e.id;
               setEvents((all) => [...all, e]);
+              // A press of the computer's talk key is passed to the
+              // microphone as it comes: one read again later, as on a
+              // page opened afterwards, is no press.
+              if (e.kind === "talk_key" && Math.abs(Date.now() - Date.parse(e.at)) < talkKeyFresh) {
+                window.dispatchEvent(new CustomEvent(talkKeyPressed, { detail: e.text }));
+              }
               if (e.kind === "row_done" || e.kind === "session_ended") {
                 getSession(id).then(newer, () => {});
               }
