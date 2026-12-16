@@ -87,6 +87,17 @@ one open connection to a real-time model, kept for the whole chat (ADR
 0019): it is told the same rules, and to act at once without saying first
 what it will do.
 
+**A chat hands the computer back at a touch.** Before each of the agent's
+tool calls in a chat, Comm Head asks the system how long ago the mouse or
+keyboard was last used (`input_darwin.go`, `input_windows.go`; Linux does
+not ask yet). Input later than 300 ms after the agent's own last action
+is the person's: the call is not made, a `task_stopped` event says the
+person used the mouse or keyboard, and the turn ends as a person's stop
+ends it. What they typed for the agent meanwhile is its next task. The
+system does not tell a person's input from the driver's, which is why the
+agent's last action is the mark; a workflow's session is not stopped this
+way.
+
 **Inside: `Driver`.** The guard reaches the driver only through it, and the
 runner only through the guard.
 
@@ -221,6 +232,7 @@ next start.
 | `sessions.go` | The handlers of `/v1/sessions` and the event stream |
 | `agent.go` | Which harness runs a session's agent (`agentFor`: gitagent, or Comm Head's own loop where it is asked for or gitagent is not installed), the rules each is given, and what both share (`agentSession`: text hidden by the guard, a row's answer, a person's stop, the guarded tool answers, a chat's loop) |
 | `ownagent.go` | Comm Head's own loop: the agent's turns over its model's completions with the driver's tools, its conversation kept within bounds (`trim`) (the gitagent note) |
+| `input_darwin.go`, `input_windows.go`, `input_linux.go` | How long ago the mouse or keyboard was last used, as each system says it |
 | `livetalk.go` | The live harness: the own loop's turns over one open connection to a real-time model (`model.Live`), a tool's picture shown after its result |
 | `did.go` | What the agent did for a step, kept whole or not at all, or for a chat's task, as a recording keeps a person's actions (the gitagent note) |
 | `play.go` | What a session plays: its workflow, parsed and bound, its secrets read from the vault, played by the runner through the guard; or its instruction, as a chat with its agent (the gitagent note); why one it cannot play ends failed |

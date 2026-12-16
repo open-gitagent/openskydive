@@ -163,6 +163,7 @@ internal/commhead/
   gitagent.go       gitagent for a step or a whole chat, spoken to with its own protocol
   ownagent.go       Comm Head's own loop: the agent's turns over its model's completions with the driver's tools
   livetalk.go       the live harness: the same turns over one open connection to a real-time model
+  input_<system>.go how long ago the mouse or keyboard was last used, which hands a chat's computer back to the person
 ```
 
 ## The agent

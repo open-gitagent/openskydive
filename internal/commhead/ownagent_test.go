@@ -363,6 +363,46 @@ func TestAPersonStopsTheAgentsTaskInItsOwnLoop(t *testing.T) {
 	}
 }
 
+// TestAPersonsTouchTakesTheComputerBack checks that in a chat the agent's
+// task stops when the person uses the mouse or keyboard after its last
+// action: the next call is not made, a task_stopped event says why, and
+// input from before the task began stops nothing.
+func TestAPersonsTouchTakesTheComputerBack(t *testing.T) {
+	margin := inputMargin
+	inputMargin = 0
+	defer func() { inputMargin = margin }()
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"one"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"two"}`},
+		{Say: "I stopped."},
+	})
+	r.agent.stopAsked = func() bool { return false }
+	// The person's last input was an hour ago until the first call is
+	// made, and just now after it.
+	r.agent.sinceInput = func() (time.Duration, bool) {
+		r.driver.mu.Lock()
+		defer r.driver.mu.Unlock()
+		if len(r.driver.filled) == 0 {
+			return time.Hour, true
+		}
+		return 0, true
+	}
+	outcome, why := r.agent.Chat(context.Background(), "Type one, then two.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if !slices.Equal(r.driver.filled, []string{"one"}) {
+		t.Errorf("the driver typed %q, want the first value alone", r.driver.filled)
+	}
+	if !slices.ContainsFunc(r.events, func(e protocol.Event) bool {
+		return e.Kind == protocol.KindTaskStopped && strings.Contains(e.Text, "you used the mouse or keyboard")
+	}) {
+		t.Errorf("no event says the person took the computer back: %+v", r.events)
+	}
+}
+
 // TestTheModelsKeyStaysInTheOwnLoop checks that the model's key, should the
 // model ever say it, is in no event.
 func TestTheModelsKeyStaysInTheOwnLoop(t *testing.T) {

@@ -92,7 +92,7 @@ func Serve(ctx context.Context, cfg Config, lg *log.Logger) error {
 	}
 	d.setSettings(settings)
 	hv := holdVault(v)
-	c, err := sessions.Open(cfg.SessionsDir, play(d, hv, d.Pictures, agentSetup{command: cfg.GitagentCommand, addresses: cfg.ModelURLs, tools: d.Tools, idle: chatIdle, lg: lg}), lg)
+	c, err := sessions.Open(cfg.SessionsDir, play(d, hv, d.Pictures, agentSetup{sinceInput: sinceInput, command: cfg.GitagentCommand, addresses: cfg.ModelURLs, tools: d.Tools, idle: chatIdle, lg: lg}), lg)
 	if err != nil {
 		return fmt.Errorf("open the sessions in %s: %w", cfg.SessionsDir, err)
 	}

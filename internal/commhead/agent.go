@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/open-gitagent/openskydive/internal/agents"
@@ -72,6 +73,10 @@ type agentSetup struct {
 	tools     func(ctx context.Context) ([]Tool, error)
 	idle      time.Duration // how long a chat waits for the person
 	lg        *log.Logger
+	// sinceInput is how long ago the computer's mouse or keyboard was last
+	// used, false when the system does not say; nil never hands a chat
+	// back for it.
+	sinceInput func() (time.Duration, bool)
 }
 
 // sessionAgent is a session's agent: gitagent, or the loop Comm Head
@@ -110,6 +115,9 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 	}
 	common := agentSession{guard: g, tools: ag.tools, limit: stepLimit, idle: ag.idle, lg: ag.lg,
 		told: told, unread: unread, stopAsked: stop, waited: waited, answers: s.Answers}
+	if stop != nil {
+		common.sinceInput = ag.sinceInput
+	}
 	asked := harness == protocol.HarnessOwn || harness == protocol.HarnessLive
 	if asked || len(ag.command) == 0 {
 		client, ok := model.For(connector, serviceBase(ag.addresses[connector]), key)
@@ -192,6 +200,26 @@ type agentSession struct {
 	// steps is what the agent did for the step it was last given, or for
 	// the chat's task it does now.
 	steps did
+	// sinceInput is how long ago the mouse or keyboard was last used; nil
+	// outside a chat. acted is when the agent's last tool call ended, or
+	// its task began, as nanoseconds: input after it is the person's.
+	sinceInput func() (time.Duration, bool)
+	acted      int64
+}
+
+// inputMargin is how long after an action of the agent's the mouse and
+// keyboard may still move by it: input later than that is the person's. A
+// variable, so a test can shorten it.
+var inputMargin = 300 * time.Millisecond
+
+// touched reports whether the person used the mouse or keyboard since the
+// agent's last action, which takes the computer back from it.
+func (c *agentSession) touched() bool {
+	if c.sinceInput == nil {
+		return false
+	}
+	ago, ok := c.sinceInput()
+	return ok && time.Now().Add(-ago).After(time.Unix(0, atomic.LoadInt64(&c.acted)).Add(inputMargin))
 }
 
 // hide is text as it may leave the computer: scrubbed by the guard, which
@@ -217,12 +245,20 @@ func (c *agentSession) task(t runner.Task) string {
 // event, and the call's answer tells the agent to stop. What the person
 // told it for the task it no longer does is left unread, so it never
 // starts as a task of its own.
+//
+// In a chat, a person who uses the mouse or keyboard stops the task the
+// same way: the computer is theirs again. What they told the agent
+// meanwhile is then its next task.
 func (c *agentSession) stopped(tool string) (toolAnswer, bool, error) {
-	if c.stopAsked == nil || !c.stopAsked() {
+	asked := c.stopAsked != nil && c.stopAsked()
+	if !asked && !c.touched() {
 		return toolAnswer{}, false, nil
 	}
 	e := protocol.Event{Kind: protocol.KindTaskStopped, Tool: tool}
-	if c.told != nil && len(c.told()) > 0 {
+	switch {
+	case !asked:
+		e.Text = "you used the mouse or keyboard, so the computer is yours again"
+	case c.told != nil && len(c.told()) > 0:
 		e.Text = "what the person told it since its last action was left unread"
 	}
 	if _, err := c.guard.Emit(e); err != nil {
@@ -244,6 +280,7 @@ func (c *agentSession) answer(ctx context.Context, tool string, input json.RawMe
 		}
 	}
 	ans := answerTool(ctx, c.guard, c.hide, c.told, tool, input)
+	atomic.StoreInt64(&c.acted, time.Now().UnixNano())
 	c.steps.keep(tool, input, ans.structured, ans.failed)
 	return ans
 }
@@ -309,6 +346,7 @@ func (c *agentSession) chatLoop(ctx context.Context, stop context.CancelCauseFun
 		}
 		c.steps = did{on: true, chat: true, scrub: c.hide}
 		end := c.limitTurn(stop)
+		atomic.StoreInt64(&c.acted, time.Now().UnixNano())
 		err := turn(ctx, text)
 		end()
 		c.writeDid()
