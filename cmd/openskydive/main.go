@@ -4,8 +4,8 @@
 // Command openskydive holds the Console, Comm Head, the driver and the
 // Console's page for one Windows computer. Opened, it unpacks them under
 // the person's own application folder, once for each version, and starts
-// them there through the quick start's script, which asks for the
-// model's key the first time.
+// them there through the quick start's script; the page it opens asks
+// for the model's key the first time.
 //
 // The release script puts the programs in payload/ before it builds this
 // one (deploy/release/windows-exe.sh); built without them, it holds

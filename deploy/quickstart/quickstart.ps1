@@ -3,14 +3,14 @@
 # Console, and an agent in the live harness ready to chat with.
 #
 # Build first, from the repo's folder: go build -o bin\ .\cmd\...  and, in
-# web\, npm ci and npm run build. The model's key comes from
-# OPENAI_API_KEY and is kept nowhere: Comm Head reads it from its own
-# environment (the development vault), the Console from its own. The
-# Console keeps its records in memory, so they are gone when this stops.
-# Ctrl+C stops both programs.
+# web\, npm ci and npm run build. The model's key is entered on the
+# page's Setup screen the first time, and kept in a file in this user's
+# own folder: the Console writes it, and Comm Head reads it as its local
+# vault. A key in OPENAI_API_KEY or ANTHROPIC_API_KEY is entered for the
+# person. The Console keeps its records in memory, so they are gone when
+# this stops. Ctrl+C stops both programs.
 $ErrorActionPreference = 'Stop'
 
-if (-not $env:OPENAI_API_KEY) { throw "set OPENAI_API_KEY first: the agent's model and speech are asked with it" }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $home_ = if ($env:OPENSKYDIVE_HOME) { $env:OPENSKYDIVE_HOME } else { Join-Path $env:LOCALAPPDATA 'OpenSkydive' }
 $console = if ($env:CONSOLE_ADDR) { $env:CONSOLE_ADDR } else { '127.0.0.1:8000' }
@@ -26,8 +26,9 @@ if (-not (Test-Path $tokenFile)) {
 $token = (Get-Content $tokenFile -Raw).Trim()
 
 $env:COMMHEAD_ADDR = $commhead; $env:COMMHEAD_TOKEN = $token; $env:COMMHEAD_SESSIONS = Join-Path $home_ 'sessions'
-$env:COMMHEAD_VAULT = 'env'; $env:COMMHEAD_SECRET_OPENAI_API_KEY = $env:OPENAI_API_KEY
-$env:CONSOLE_ADDR = $console; $env:CONSOLE_OPENAI_KEY = $env:OPENAI_API_KEY; $env:CONSOLE_WEB = Join-Path $root 'web\dist'
+$keys = Join-Path $home_ 'keys.json'
+$env:COMMHEAD_VAULT = 'local'; $env:COMMHEAD_VAULT_KEYS = $keys
+$env:CONSOLE_ADDR = $console; $env:CONSOLE_KEYS_FILE = $keys; $env:CONSOLE_WEB = Join-Path $root 'web\dist'
 $log = Join-Path $home_ 'commhead.log'
 $started = @(
     Start-Process (Join-Path $root 'bin\commhead.exe') -ArgumentList 'serve' -PassThru -WindowStyle Hidden -RedirectStandardError $log -RedirectStandardOutput (Join-Path $home_ 'commhead.out')
@@ -48,6 +49,15 @@ try {
     $computer = @{ name = 'this computer'; address = "https://$commhead"; access_token = $token; cert_sha256 = $fingerprint } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$at/api/computers" -ContentType 'application/json' -Body $computer | Out-Null
 
+    # A key given in the environment is entered as the Setup screen
+    # enters one.
+    foreach ($given in @(@('openai', $env:OPENAI_API_KEY), @('anthropic', $env:ANTHROPIC_API_KEY))) {
+        if ($given[1]) {
+            try { Invoke-RestMethod -Method Put -Uri "$at/api/setup/keys/$($given[0])" -ContentType 'application/json' -Body (@{ key = $given[1] } | ConvertTo-Json) | Out-Null }
+            catch { Write-Warning "the $($given[0]) key was not taken: enter it on the Setup screen" }
+        }
+    }
+
     $files = @{}
     foreach ($name in 'agent.yaml', 'SOUL.md', 'RULES.md') {
         $files[$name] = [IO.File]::ReadAllText((Join-Path $root "agents\operator\$name"))
@@ -55,7 +65,7 @@ try {
     $agent = @{ model = 'openai:gpt-realtime-2.1'; harness = 'live'; files = $files } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "$at/api/agents" -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($agent)) | Out-Null
 
-    Write-Host "OpenSkydive is running: open $at and start a chat."
+    Write-Host "OpenSkydive is running: open $at. It asks for your model key the first time."
     Write-Host "Logs are in $home_. Ctrl+C stops it."
     Wait-Process -Id $started.Id
 }

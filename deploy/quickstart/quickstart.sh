@@ -3,13 +3,14 @@
 # and the Console on loopback, this computer added to the Console, and an
 # agent in the live harness ready to chat with.
 #
-# The model's key comes from OPENAI_API_KEY and is kept nowhere: Comm Head
-# reads it from its own environment (the development vault), the Console
-# from its own. The Console keeps its records in memory, so they are gone
-# when this stops. Ctrl+C stops both programs.
+# The model's key is entered on the page's Setup screen the first time,
+# and kept in a file here that only this user reads: the Console writes
+# it, and Comm Head reads it as its local vault. A key in OPENAI_API_KEY or
+# ANTHROPIC_API_KEY is entered for the person. The Console keeps its
+# records in memory, so they are gone when this stops. Ctrl+C stops both
+# programs.
 set -eu
 
-[ -n "${OPENAI_API_KEY:-}" ] || { echo "set OPENAI_API_KEY first: the agent's model and speech are asked with it" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 home="${OPENSKYDIVE_HOME:-$HOME/.openskydive}"
 console="${CONSOLE_ADDR:-127.0.0.1:8000}"
@@ -25,10 +26,10 @@ trap 'kill $pids 2>/dev/null' EXIT
 trap 'exit 0' INT TERM
 
 COMMHEAD_ADDR="$commhead" COMMHEAD_TOKEN="$token" COMMHEAD_SESSIONS="$home/sessions" \
-	COMMHEAD_VAULT=env COMMHEAD_SECRET_OPENAI_API_KEY="$OPENAI_API_KEY" \
+	COMMHEAD_VAULT=local COMMHEAD_VAULT_KEYS="$home/keys.json" \
 	"$root/bin/commhead" serve >"$home/commhead.log" 2>&1 &
 pids="$pids $!"
-CONSOLE_ADDR="$console" CONSOLE_OPENAI_KEY="$OPENAI_API_KEY" CONSOLE_WEB="$root/web/dist" \
+CONSOLE_ADDR="$console" CONSOLE_KEYS_FILE="$home/keys.json" CONSOLE_WEB="$root/web/dist" \
 	"$root/bin/console" serve >"$home/console.log" 2>&1 &
 pids="$pids $!"
 
@@ -48,6 +49,16 @@ post() {
 printf '{"name":"this computer","address":"https://%s","access_token":"%s","cert_sha256":"%s"}' "$commhead" "$token" "$fingerprint" |
 	post /api/computers || { echo "the Console did not take this computer: see $home/console.log" >&2; exit 1; }
 
+# enter gives the Console the key $2 for the connector $1, as the Setup
+# screen does: it goes in the request's body, never on a command line.
+enter() {
+	printf '{"key":"%s"}' "$2" |
+		curl -fsS -o /dev/null -X PUT -H 'Content-Type: application/json' --data-binary @- "http://$console/api/setup/keys/$1" ||
+		echo "the $1 key was not taken: enter it on the Setup screen" >&2
+}
+[ -z "${OPENAI_API_KEY:-}" ] || enter openai "$OPENAI_API_KEY"
+[ -z "${ANTHROPIC_API_KEY:-}" ] || enter anthropic "$ANTHROPIC_API_KEY"
+
 # A packaged copy holds the agent ready to send, so it needs no python.
 if [ -f "$root/agents/operator.json" ]; then
 	post /api/agents <"$root/agents/operator.json"
@@ -62,7 +73,7 @@ else
 	echo "no python3 here, so no agent was added: add one on the Agents screen, with the harness Live"
 fi
 
-echo "OpenSkydive is running: open http://$console and start a chat."
+echo "OpenSkydive is running: open http://$console. It asks for your model key the first time."
 echo "Where the system asks, let this terminal control the computer and record the screen."
 echo "Logs are in $home. Ctrl+C stops it."
 wait
