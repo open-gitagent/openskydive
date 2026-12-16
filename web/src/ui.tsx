@@ -663,7 +663,7 @@ export function Outline({
         return (
           <div key={s.ID}>
             <div className="block-head">
-              <span className="tag violet">{s.ForEach ? "For each row" : "Only when"}</span>
+              <span className="tag orange">{s.ForEach ? "For each row" : "Only when"}</span>
               <span className="quiet small">
                 {s.If ? conditionText(s.If) : "once for each row of the rows file"}
                 {s.ForEach?.Restart === "each_row" && " · each row starts from the start page"}

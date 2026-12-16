@@ -1,6 +1,6 @@
 /* The page's look: a compact app in the product's palette, an off-white
    sidebar beside white content, cards with a hairline edge and a faint
-   shadow, violet for the one action of a screen,
+   shadow, orange for the one action of a screen,
    green for what went well. Every word a person reads is in Figtree, in
    sentence case; mono is only for machine text and the sidebar's group
    names. */
@@ -21,7 +21,7 @@
 
   /* The product's palette. */
   --black: #1f2022;
-  --violet: #5b5bd6;
+  --orange: #fe4b1e;
   --stone: #a8a298;
   --offwhite: #fafaf9;
   --white: #ffffff;
@@ -40,9 +40,9 @@
   --button: var(--black);
   --on-button: var(--offwhite);
   --button-hover: #000000;
-  --accent: var(--violet);
+  --accent: var(--orange);
   --on-accent: var(--white);
-  --accent-hover: #4949c2;
+  --accent-hover: #e5401a;
   --bad: #c4391a;
   --good: #267a4c;
   --run: #043e77;
@@ -56,7 +56,7 @@
 
      Every colour text is drawn in, the greys, green, red and navy among
      them, is at least 4.5:1 on the canvas and on a card, the least small
-     text needs to be read. White on the product's violet, the main button,
+     text needs to be read. White on the product's orange, the main button,
      is 3.4:1, large enough for its bold words. */
   --font: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -85,7 +85,7 @@
     --on-button: #1f2022;
     --button-hover: #ffffff;
     --on-accent: #ffffff;
-    --accent-hover: #8b8bff;
+    --accent-hover: #ff6a45;
     --bad: #ff7a55;
     --good: #4cc38a;
     --run: #6aa8ff;
@@ -109,7 +109,7 @@
   --on-button: #1f2022;
   --button-hover: #ffffff;
   --on-accent: #ffffff;
-  --accent-hover: #8b8bff;
+  --accent-hover: #ff6a45;
   --bad: #ff7a55;
   --good: #4cc38a;
   --run: #6aa8ff;
@@ -637,7 +637,7 @@ h3 {
   }
 }
 
-/* Buttons: 34 high, black; the one violet button is the screen's main
+/* Buttons: 34 high, black; the one orange button is the screen's main
    action. */
 .btn,
 button {
@@ -1005,7 +1005,7 @@ details.card[open] > summary {
   color: var(--canvas);
 }
 
-.tag.violet {
+.tag.orange {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -1034,7 +1034,7 @@ details.card[open] > summary {
   width: auto;
 }
 
-/* Tabs: the tab you are on is underlined in violet. */
+/* Tabs: the tab you are on is underlined in orange. */
 .tabs {
   display: flex;
   gap: 24px;
@@ -1605,8 +1605,8 @@ fieldset.field {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #c4c4ff, var(--violet) 55%, #34348f);
-  box-shadow: 0 6px 24px rgb(91 91 214 / 0.3);
+  background: var(--orange);
+  box-shadow: none;
   color: var(--white);
   cursor: pointer;
   transform: scale(calc(1 + var(--voice, 0) * 0.22));
@@ -1623,10 +1623,6 @@ fieldset.field {
   cursor: default;
 }
 
-.orb:not(.listening, .hearing, .sending, .working) {
-  filter: saturate(0.75);
-}
-
 .orb::after {
   content: "";
   position: absolute;
@@ -1637,21 +1633,21 @@ fieldset.field {
 }
 
 .orb.listening::after {
-  border-color: rgb(91 91 214 / 0.45);
+  border-color: rgb(254 75 30 / 0.45);
   animation: orb-wait 1.8s ease-in-out infinite;
 }
 
 .orb.hearing {
-  box-shadow: 0 0 0 6px rgb(91 91 214 / 0.18), 0 6px 40px rgb(91 91 214 / 0.6);
+  box-shadow: 0 0 0 6px rgb(254 75 30 / 0.16);
 }
 
 .orb.hearing::after {
-  border-color: var(--violet);
+  border-color: var(--orange);
 }
 
 .orb.sending::after,
 .orb.working::after {
-  border-color: var(--violet) transparent var(--violet) transparent;
+  border-color: var(--orange) transparent var(--orange) transparent;
   animation: turn 0.9s linear infinite;
 }
 
@@ -1856,16 +1852,16 @@ fieldset.field {
 
 /* The pill is dark whatever the page's theme. */
 :root[data-island] {
-  --canvas: #17171c;
-  --card: #1f1f25;
-  --sunk: #1f1f25;
-  --ink: #f4f4f6;
-  --ink-soft: #a1a1aa;
-  --ink-faint: #8b8b94;
-  --line: #2e2e35;
-  --line-soft: #26262c;
-  --button: #f4f4f6;
-  --on-button: #17171c;
+  --canvas: #1f2022;
+  --card: #26282b;
+  --sunk: #26282b;
+  --ink: #fafaf9;
+  --ink-soft: #b8b4ad;
+  --ink-faint: #9a958c;
+  --line: #34363a;
+  --line-soft: #2b2d30;
+  --button: #fafaf9;
+  --on-button: #1f2022;
   --button-hover: #ffffff;
 }
 
@@ -1897,6 +1893,11 @@ fieldset.field {
   box-shadow: none;
 }
 
+:root[data-island] .talk .orb svg {
+  width: 48%;
+  height: 48%;
+}
+
 :root[data-island] .orb::after {
   inset: -4px;
   border-width: 1.5px;
@@ -1907,7 +1908,7 @@ fieldset.field {
   min-height: 0;
   font-size: 12px;
   font-weight: 500;
-  color: #f4f4f6;
+  color: var(--ink);
   text-align: left;
   overflow: hidden;
   white-space: nowrap;
@@ -1915,7 +1916,7 @@ fieldset.field {
 }
 
 :root[data-island] .talk-now.idle {
-  color: #a1a1aa;
+  color: var(--ink-soft);
 }
 
 :root[data-island] .activity {
@@ -1938,7 +1939,7 @@ fieldset.field {
   padding: 0;
   background: none;
   border: 0;
-  color: #a1a1aa;
+  color: var(--ink-soft);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -1979,7 +1980,7 @@ fieldset.field {
   grid-area: ask;
   margin: 8px 0 0;
   padding: 8px 10px;
-  color: #f4f4f6;
+  color: var(--ink);
   background: rgb(255 255 255 / 6%);
   border: 0;
   border-radius: 12px;

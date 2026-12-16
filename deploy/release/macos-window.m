@@ -234,7 +234,7 @@ static NSRect islandFrame(CGFloat height) {
 	self.island.contentView.wantsLayer = YES;
 	self.island.contentView.layer.cornerRadius = islandShort / 2;
 	self.island.contentView.layer.masksToBounds = YES;
-	self.island.contentView.layer.backgroundColor = [NSColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94].CGColor;
+	self.island.contentView.layer.backgroundColor = [NSColor colorWithRed:0.122 green:0.125 blue:0.133 alpha:1].CGColor;
 }
 
 // put moves the page into holder and has it fill it.
