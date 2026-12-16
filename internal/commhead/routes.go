@@ -24,6 +24,8 @@ func routes(d *Driver, c *sessions.Computer, v *heldVault, cfg Config) http.Hand
 	mux.Handle("POST /v1/sessions/{id}/answer", answerSession(c))
 	mux.Handle("POST /v1/sessions/{id}/steer", steerSession(c))
 	mux.Handle("DELETE /v1/sessions/{id}", removeSession(c))
+	mux.Handle("GET /v1/permissions", getPermissions(systemPermissions))
+	mux.Handle("POST /v1/permissions/{name}", askPermission(systemPermissions, askSystemPermission))
 	mux.Handle("POST /v1/vault/test", testVault(v))
 	mux.Handle("PUT /v1/vault", setVault(v, cfg))
 	mux.Handle("PUT /v1/settings", putSettings(d, c, cfg.SettingsFile))
