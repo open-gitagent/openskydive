@@ -669,6 +669,14 @@ func (s *screen) element(token string) (seenEl, bool) {
 	return el, ok
 }
 
+// Shown keeps the windows of res, an answer of the driver's find_windows
+// that Comm Head gave the agent with a picture of the screen, as a call of
+// the agent's own would: the agent may then send keys to one of them, and
+// a terminal among them is still known by its app.
+func (g *Guard) Shown(res json.RawMessage) {
+	g.saw("find_windows", res)
+}
+
 // saw keeps what a reading tool's result shows of the windows: the windows
 // find_windows and read_screen list, and the window and elements a read of
 // a window, of a table or of a browser's tabs gives.

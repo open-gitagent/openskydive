@@ -88,3 +88,30 @@ func TestAConnectorIsFoundByItsName(t *testing.T) {
 		}
 	}
 }
+
+// TestAQuickClientAsksAGPT5ModelNotToReason checks Quick on the OpenAI
+// connector: a GPT-5 model is asked with its hidden reasoning off, which
+// answers a step in a second or two, and another model, which has no
+// such setting, is asked as before.
+func TestAQuickClientAsksAGPT5ModelNotToReason(t *testing.T) {
+	var asked []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		asked = append(asked, body)
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	quick := OpenAI(srv.URL, "oa-k3y").Quick()
+	for _, name := range []string{"gpt-5.5", "gpt-4.1"} {
+		if _, err := quick.Converse(t.Context(), name, []Message{{Role: "user", Content: "hello"}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := OpenAI(srv.URL, "oa-k3y").Converse(t.Context(), "gpt-5.5", []Message{{Role: "user", Content: "hello"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if asked[0]["reasoning_effort"] != "none" || asked[1]["reasoning_effort"] != nil || asked[2]["reasoning_effort"] != nil {
+		t.Errorf("asked with %v, %v and %v", asked[0]["reasoning_effort"], asked[1]["reasoning_effort"], asked[2]["reasoning_effort"])
+	}
+}

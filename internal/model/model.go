@@ -51,7 +51,10 @@ type Client struct {
 	live string
 	// list reads what the service offers, each service in its own way.
 	list func(ctx context.Context, c *Client) ([]Listed, error)
-	http *http.Client
+	// quick says completions are asked without the model's hidden
+	// reasoning, where the model has that setting (Quick).
+	quick bool
+	http  *http.Client
 }
 
 // client returns a client of the service title at address with the
@@ -78,6 +81,16 @@ func For(connector, address, key string) (*Client, bool) {
 		return Lyzr(cmp.Or(address, LyzrAddress), key), true
 	}
 	return nil, false
+}
+
+// Quick is the client asking for answers without the model's hidden
+// reasoning, for a person who waits on each step of a chat: a GPT-5 model
+// then answers a step in a second or two, where its reasoning took ten or
+// twenty. Only those models have the setting; another is asked as before.
+func (c *Client) Quick() *Client {
+	q := *c
+	q.quick = true
+	return &q
 }
 
 // Listed is one thing a service offers to run an agent: a model, or on
@@ -197,6 +210,9 @@ func (c *Client) Converse(ctx context.Context, name string, messages []Message, 
 			offered[i] = map[string]any{"type": "function", "function": f}
 		}
 		call["tools"] = offered
+	}
+	if c.quick && strings.HasPrefix(name, "gpt-5") {
+		call["reasoning_effort"] = "none"
 	}
 	body, err := json.Marshal(call)
 	if err != nil {

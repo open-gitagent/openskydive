@@ -797,3 +797,20 @@ func TestTheAgentNeverCopiesCutsNorPastesWithKeys(t *testing.T) {
 		t.Errorf("the workflow's own copy: %v", err)
 	}
 }
+
+// TestTheAgentTypesIntoAWindowItWasShown checks that a window Comm Head
+// listed for the agent with a picture of the screen counts as one it
+// read: keys go to it without a read of the agent's own, and a terminal
+// listed that way is still refused by its app's name.
+func TestTheAgentTypesIntoAWindowItWasShown(t *testing.T) {
+	r := newRig(t, nil, nil)
+	r.g.Shown(json.RawMessage(`{"content":[],"structuredContent":{"windows":[
+		{"window_id":521,"pid":2524,"app":"Google Chrome","title":"New Tab"},
+		{"window_id":7,"pid":90,"app":"Terminal","title":"zsh"}]}}`))
+	if _, err := r.agentCall("type_keys", `{"window_id":521,"text":"desktop agents"}`); err != nil {
+		t.Errorf("typing into a window the agent was shown: %v", err)
+	}
+	if _, err := r.agentCall("type_keys", `{"window_id":7,"text":"ls"}`); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "terminal") {
+		t.Errorf("typing into a terminal the agent was shown: %v", err)
+	}
+}

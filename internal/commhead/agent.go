@@ -137,6 +137,10 @@ func (ag agentSetup) agentFor(ctx context.Context, s protocol.Session, key, noKe
 			}
 		}
 		instructions := s.Agent.Files["SOUL.md"] + "\n\n" + s.Agent.Files["RULES.md"]
+		if look != nil {
+			// A chat that watches has a person waiting on each step.
+			client = client.Quick()
+		}
 		return &ownAgent{agentSession: common, client: client, model: name, instructions: strings.TrimSpace(instructions),
 			live: harness == protocol.HarnessLive}, "", done
 	}

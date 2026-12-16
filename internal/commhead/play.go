@@ -138,7 +138,7 @@ func chat(ctx context.Context, session *sessions.Session, d guard.Driver, v vaul
 			return protocol.OutcomeFailed, "the agent cannot watch the screen: " + errScreenshotsOff.Error()
 		}
 		look = func(ctx context.Context) (model.Image, error) { return lookAt(ctx, d) }
-		windows = func(ctx context.Context) string { return windowsAt(ctx, d) }
+		windows = func(ctx context.Context) string { return windowsAt(ctx, d, g) }
 	}
 	a, why, done := ag.agentFor(ctx, s, key, noKey, g.Agent(), session.Told, session.Unread, session.StopAsked, session.Waited, session.Clips, look, windows)
 	defer done()
@@ -179,8 +179,9 @@ func lookAt(ctx context.Context, d guard.Driver) (model.Image, error) {
 }
 
 // windowsAt lists the open windows as driver d's find_windows says them,
-// to go with a picture of the screen; "" when it cannot.
-func windowsAt(ctx context.Context, d guard.Driver) string {
+// to go with a picture of the screen; "" when it cannot. Guard g is shown
+// them too, so the agent may send keys to a window of the list.
+func windowsAt(ctx context.Context, d guard.Driver, g *guard.Guard) string {
 	ctx, cancel := context.WithTimeout(ctx, screenLimit)
 	defer cancel()
 	res, err := d.Call(ctx, "find_windows", map[string]any{})
@@ -191,6 +192,7 @@ func windowsAt(ctx context.Context, d guard.Driver) string {
 	if err != nil || r.IsError {
 		return ""
 	}
+	g.Shown(res)
 	return r.text("\n")
 }
 

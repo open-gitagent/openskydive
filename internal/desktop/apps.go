@@ -214,10 +214,11 @@ func (d *Driver) openApp(ctx context.Context, args json.RawMessage) (*result, er
 			return k.failed(routeLaunch, fmt.Errorf("list windows: %w", err))
 		}
 		// A new window, its own pid's first: a launcher that hands off to a
-		// running process opens a window under another pid.
+		// running process opens a window under another pid. For a page it is
+		// the browser's own: another program may open a window meanwhile.
 		var found *Window
 		for i := range ws {
-			if !had[ws[i].ID] && (found == nil || (ws[i].PID == pid && found.PID != pid)) {
+			if !had[ws[i].ID] && (!tab || SameName(ws[i].App, a.Name)) && (found == nil || (ws[i].PID == pid && found.PID != pid)) {
 				found = &ws[i]
 			}
 		}

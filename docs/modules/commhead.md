@@ -261,7 +261,10 @@ next start.
   newest alone, the message before it taken out whole, so its agent takes
   none itself and asks for no window list. In that loop what a person
   says ends the completion under way and goes to the model in the next,
-  and the same call a third time running is not made, the model told so: with the session's
+  and the same call a third time running is not made, the model told so.
+  The guard is shown the listed windows, so keys may go to one, and a
+  GPT-5 model is asked without its hidden reasoning (`model.Quick`), a
+  step then taking a second or two: with the session's
   `watch`, the model is given a picture of the screen (a JPEG, as the
   stream sends) before each of its answers, when the screen has changed
   since the last one, and only the two newest stay in the conversation.

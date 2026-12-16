@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -129,6 +130,16 @@ type conversation struct {
 	shown string
 }
 
+// thisSystem tells the agent which system the computer runs, where its
+// shortcuts differ from the ones a model reaches for first: on a Mac the
+// address bar is cmd+L, not ctrl+L.
+func thisSystem() string {
+	if runtime.GOOS == "darwin" {
+		return "\nThis computer is a Mac: its shortcuts use cmd where Windows uses ctrl, as cmd+L, cmd+T and cmd+W."
+	}
+	return ""
+}
+
 // begin starts a conversation whose instructions are the definition's
 // with rules after them, offering the driver's tools.
 func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
@@ -140,7 +151,7 @@ func (a *ownAgent) begin(ctx context.Context, rules string) (modelTalk, error) {
 	for i, t := range tools {
 		offered[i] = model.Tool{Name: t.Name, Description: t.Description, Parameters: t.InputSchema}
 	}
-	system := strings.TrimSpace(a.instructions + "\n\n" + rules)
+	system := strings.TrimSpace(a.instructions + "\n\n" + rules + thisSystem())
 	if a.live {
 		open, err := a.client.Live(ctx, a.model, system+"\n"+liveRules, offered)
 		if err != nil {
