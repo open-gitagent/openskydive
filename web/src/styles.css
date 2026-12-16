@@ -1108,7 +1108,8 @@ details.card[open] > summary {
   gap: 8px;
 }
 
-.screen img {
+.screen img,
+.screen video {
   display: block;
   width: 100%;
   height: auto;
@@ -1131,7 +1132,8 @@ details.card[open] > summary {
   background: #000000;
 }
 
-.screen:fullscreen img {
+.screen:fullscreen img,
+.screen:fullscreen video {
   max-height: calc(100vh - 80px);
   object-fit: contain;
 }

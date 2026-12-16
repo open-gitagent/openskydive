@@ -156,6 +156,8 @@ internal/commhead/
   recordings.go     /v1/recordings and its events
   health.go         /v1/health
   screen.go         /v1/screen and /v1/screen/stream: the screen for a person watching
+  rtc.go            /v1/screen/rtc: the screen as video over a WebRTC connection (ADR 0020)
+  video_*.go        the screen captured and encoded as video, per system
   targets.go        /v1/targets: the target check, read-only
   vault.go          /v1/vault and /v1/vault/test
   settings.go       /v1/settings: screenshots on or off
@@ -306,6 +308,7 @@ web page's origin refused (`internal/access`):
 | `PUT /api/computers/{id}/settings` | Its screenshots on or off, sent to its Comm Head, which keeps them; between sessions only |
 | `GET /api/computers/{id}/screen` | A picture of its screen, live; each watch kept in the audit log |
 | `GET /api/computers/{id}/screen/stream` | Its screen as it changes, one answer that stays open; the watch kept in the audit log |
+| `POST /api/computers/{id}/screen/rtc` | Its screen as video: the offer and answer of a WebRTC connection from the browser straight to the computer; the watch kept in the audit log |
 | `POST /api/computers/{id}/targets` | The target check: how its screen shows each step's target of a saved workflow now; nothing is played |
 | `GET/POST /api/workflows`, `GET/PUT /api/workflows/{id}`, `GET /api/workflows/{id}/versions/{n}` | List, save, version workflows; a save names the version it changed, `409` when another was saved since |
 | `POST /api/workflows/draft` | A first draft of a workflow from a task in words, written by a model, read by the format, never saved |
@@ -331,6 +334,7 @@ the access token:
 | `GET /v1/health` | Version, protocols it speaks, driver and gitagent state, vault, screenshots |
 | `GET /v1/screen` | A picture of the screen for a person watching; never given to a session or a model |
 | `GET /v1/screen/stream` | The screen as it changes, each changed picture a JPEG in one answer that stays open; for a person watching alone |
+| `POST /v1/screen/rtc` | The screen as video: answers a browser's offer of a WebRTC connection and sends an H.264 track over it; 501 where the system has no video |
 | `POST /v1/targets` | The target check: a workflow's targets looked for on the screen as it is, through a guard that lets only reads go; refused while a session or a recording runs |
 | `POST /v1/sessions` | Take a session: `{agent_id, agent (the definition's files), workflow, rows, permissions}`; the workflow names its secrets |
 | `GET /v1/sessions/{id}/events` | Event stream (SSE): steps, tool calls, approvals, messages, results |

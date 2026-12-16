@@ -24,6 +24,7 @@ sessions note lists.**
 | `GET /v1/health` | `protocol.Health`: Comm Head's build, the protocol versions it speaks, the system, and the driver's state (`running`, `starting`, `stopped`), with why it last stopped while it is not running; and the computer's vault (`vault`: its kind, address and way of signing in), left out when it has none; and `browsers`, each browser whose extension is connected to the driver, as a running driver last named them to `find_browsers`: each health check asks it again in the background, one ask at a time, and answers at once with the last list, so a driver busy with a recording's reads or a session's step never makes a connected browser look gone; while it has named none since it started, the check waits up to 2 seconds for the ask, and leaves them out after |
 | `GET /v1/screen` | A picture of the whole screen, as the driver's `read_screen` takes it: `image/png`, `Cache-Control: no-store`, for a person watching from the Console, never given to a session or a model. `409` when the driver's screenshots are turned off (`DRIVER_SCREENSHOTS=off`), `502` when its answer holds no picture, `503` when the driver cannot be asked within 10 seconds. The driver takes calls one at a time, so a picture waits between a session's steps and never mixes with them |
 | `GET /v1/screen/stream` | The screen as it changes, for a person watching: one answer that stays open, `multipart/x-mixed-replace; boundary=frame`, each part a JPEG (quality 70) of a picture that differs from the one before, with its `Content-Length`. A picture is taken with `read_screen` 250 ms after the last, so about two a second, and the driver is free for a session's steps in between; a screen that stays the same sends nothing. It ends when the person goes away or a picture cannot be taken, and answers `409`, `502` or `503` as `GET /v1/screen` does when there is no first picture |
+| `POST /v1/screen/rtc` | The screen as video, for a person watching: the body is a browser's offer of a WebRTC connection, `{"sdp"}`, the answer Comm Head's own, `{"sdp"}`, with its addresses in it. The screen then goes over that connection as an H.264 video track, fifteen frames a second at most 1280 pixels wide, until the browser leaves; a connection no browser takes up in 20 s is given up. 409 with screenshots turned off; 501 with the reason where the system has no video to give (ADR 0020) |
 | `POST /v1/targets` | The target check (`protocol.TargetCheck`: a workflow as a session gives it, with a session's inputs and rows). The workflow is parsed, fitted and its secrets read as a session's are (`fitted`, which `play` shares), then the runner looks for each step's target on the screen as it is (`runner.CheckTargets`), through a guard given the `read` permission alone, whose events are kept nowhere and which asks no person; `200` with `protocol.TargetsFound`, one `TargetFound` for each step that names a target, each text scrubbed, so a sealed value comes back as its reference. `400` for a body or a workflow that does not fit this computer; `409` while a session or a recording runs, as the screen is then theirs; `504` when it takes longer than 25 seconds, under the time the Console waits; `503` when the driver cannot be asked or a secret cannot be read |
 | `POST /v1/recordings` | Starts the recording `{"id"}` names on the driver, `201` (`200` for the one already running); `409` while a session or another recording runs; `502` with the driver's reason when the driver will not start one (its system will not tell the person's input). A session is refused with `409` while a recording runs. A session starts under the lock a recording checks the sessions under, so the two asked for at the same moment never both start |
 | `GET /v1/recordings/{id}/events` | The recording's events as Server-Sent Events: `captured`, one per action, then `recording_ended`; resumes after `Last-Event-ID`. A recording no stream has followed for 2 minutes, as the Console that started it is gone, ends by itself, so the computer takes sessions again; a driver that restarted mid-recording has the recording started again, the actions it captures kept after those before (what the person did while it restarted is lost); a driver that says its capture stopped, or refuses to start again, ends the recording, `recording_ended` saying why, and it is never asked again. A value that looks like a secret (`guard.LooksSecret`: a key, a token, a card number), typed into a field the screen does not mark as a password, comes as a password field's: `protected`, with no value; one typed into a workbook's cell (an excel action's cell, key or path) comes as `⟪hidden⟫`. An action keeps the evidence the driver gave with it (`evidence`: the outline around its element and what the action changed, ADR 0017) and the other ways to find its target (`label`, `placeholder`, `text`, `near`); each value in them that looks like a secret (`guard.SecretsIn`) comes as `⟪hidden⟫`, which names no value, and the outline is cut to `protocol.MaxAround` characters and the changes to `protocol.MaxChanges` lines, cut and never refused |
@@ -213,6 +214,16 @@ next start.
   as a Mac before its backend is moved in ("no desktop backend for darwin
   yet"), shows why without anyone reading its log.
 
+- **A WebRTC library, `github.com/pion/webrtc/v4`**: the screen as video
+  needs a WebRTC connection to a browser, and the standard library has
+  none. It is pure Go, so Comm Head still builds for every system with
+  no C compiler, but for the macOS capture, which is cgo as the driver's
+  macOS backend is.
+- **A frame that stands alone is asked for, never made by the encoder
+  itself**: one as the browser connects and one every two seconds, also
+  re-encoding the last picture when the screen stands still, since the
+  capture sends nothing then.
+
 ## Where the code is
 
 `cmd/commhead/main.go` is the program: its commands and settings.
@@ -226,6 +237,8 @@ next start.
 | `routes.go` | Every route and its handler; the access token checked around them, by `internal/access`, which the Console shares |
 | `health.go` | `GET /v1/health` |
 | `screen.go` | `GET /v1/screen` and `GET /v1/screen/stream` |
+| `rtc.go` | `POST /v1/screen/rtc`: the WebRTC connection and its video track (`showVideo`) |
+| `video_darwin.go`, `video_darwin.m`, `video_windows.go`, `video_linux.go` | `startScreenVideo`: the screen captured and encoded as H.264 by the system's own parts on macOS; no video yet on the other two |
 | `targets.go` | `POST /v1/targets`, the target check |
 | `supervise.go` | `Driver` and its calls: starting the driver, starting it again with the waits between tries (`nextWait`), stopping it for good; how many times it has run (`runs`); `toolResult`, a tool's answer as every caller reads it |
 | `child.go` | One start of the driver as a child process: its environment, its hello, its calls and their replies, cancelling, stopping it, why it exited |
@@ -338,3 +351,8 @@ file ending.
   seals in a session's events is in it when a field shows it. The picture
   goes only to the person asking, with the access token, and the Console
   keeps each watch in its audit log.
+- **Video on macOS only**: Windows and Linux answer 501 and are watched
+  as pictures. The capture runs for real only by hand on a Mac; its test
+  uses a pretend capture.
+- **No relay for the video**: a browser that cannot reach the computer's
+  own addresses gets no video, only the pictures.

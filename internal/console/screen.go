@@ -183,3 +183,53 @@ func streamScreen(p parts, tokenAsked bool) routeFunc {
 		}
 	}
 }
+
+// maxOffer is the most bytes of a browser's offer of a WebRTC connection,
+// or of a computer's answer to one, the Console passes on.
+const maxOffer = 64 << 10
+
+// offerScreen answers POST /api/computers/{id}/screen/rtc: the browser's
+// offer of a WebRTC connection, {"sdp": "..."}, passed to the computer's
+// Comm Head, and its answer passed back. The screen's video then goes
+// straight from the computer to the browser, not through the Console.
+//
+// The watch is kept in the audit log before the answer is given, as
+// showScreen keeps one; a browser that gets no answer never connects, and
+// the computer gives the connection up. A computer that has no video to
+// give is answered as a Comm Head that refused, and the page shows the
+// stream of pictures in its place.
+func offerScreen(p parts, tokenAsked bool) routeFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		ctx := r.Context()
+		c, err := p.reg.Get(ctx, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		var offer struct {
+			SDP string `json:"sdp"`
+		}
+		if err := readBodyUpTo(w, r, &offer, maxOffer); err != nil {
+			return err
+		}
+		status, answer, err := callCommHeadUpTo(ctx, c, http.MethodPost, "/v1/screen/rtc", offer, maxOffer)
+		switch {
+		case err != nil:
+			return err
+		case status == http.StatusConflict:
+			return fmt.Errorf("%w: %s", errNoPicture, reasonIn(answer))
+		case status != http.StatusOK:
+			return &commHeadRefused{"show its screen as video", http.StatusText(status), reasonIn(answer)}
+		}
+		err = p.watched.shown(ctx, c.ID, time.Now(), func() error {
+			e := store.AuditEntry{Actor: actorOf(tokenAsked), Action: "computer.watch", Subject: c.ID, Detail: cmp.Or(c.Name, c.ID)}
+			return p.st.AddAudit(context.WithoutCancel(ctx), e)
+		})
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(answer)
+		return nil
+	}
+}

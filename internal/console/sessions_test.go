@@ -183,6 +183,18 @@ func (c *pretendCommHead) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
 		w.Write([]byte(screenStream))
+	case r.Method == http.MethodPost && r.URL.Path == "/v1/screen/rtc":
+		if c.noShots {
+			http.Error(w, `{"error": "screenshots are turned off on this computer"}`, http.StatusConflict)
+			return
+		}
+		var offer struct{ SDP string }
+		json.NewDecoder(r.Body).Decode(&offer)
+		if offer.SDP == "no video here" {
+			http.Error(w, `{"error": "this system has no video encoder"}`, http.StatusNotImplemented)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"sdp": "answer to " + offer.SDP})
 	case r.Method == http.MethodDelete:
 		c.forgot = true
 		w.WriteHeader(http.StatusNoContent)

@@ -44,6 +44,7 @@ func routes(p parts, token string, built fs.FS) http.Handler {
 	api.Handle("PUT /api/computers/{id}/settings", audit("computer.settings", errs(setSettings(p.reg))))
 	api.Handle("GET /api/computers/{id}/screen", errs(showScreen(p, token != "")))
 	api.Handle("GET /api/computers/{id}/screen/stream", errs(streamScreen(p, token != "")))
+	api.Handle("POST /api/computers/{id}/screen/rtc", errs(offerScreen(p, token != "")))
 	api.Handle("POST /api/computers/{id}/targets", errs(checkTargets(p)))
 	api.Handle("POST /api/workflows", audit("workflow.save", errs(addWorkflow(p))))
 	api.Handle("GET /api/workflows", errs(listWorkflows(p.st)))

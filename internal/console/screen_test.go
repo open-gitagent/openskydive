@@ -87,6 +87,41 @@ func TestAComputersScreenIsStreamedAndTheWatchKept(t *testing.T) {
 	}
 }
 
+// TestAnOfferOfVideoIsPassedToTheComputerAndTheWatchKept checks POST
+// /api/computers/{id}/screen/rtc: the browser's offer reaches the
+// computer's Comm Head and its answer comes back, the watch is kept in
+// the audit log once, and a computer with no video to give, or with
+// screenshots turned off, says why and keeps no watch.
+func TestAnOfferOfVideoIsPassedToTheComputerAndTheWatchKept(t *testing.T) {
+	head := startCommHead(t, false, false)
+	srv := startConsole(t, "")
+	c := add(t, srv, body(t, map[string]string{"name": "Finance AVD", "address": head.srv.URL}))
+	path := "/api/computers/" + c.ID + "/screen/rtc"
+	status, got := do(t, srv, http.MethodPost, path, `{"sdp": "no video here"}`)
+	if status != http.StatusBadGateway || !strings.Contains(got, "no video encoder") {
+		t.Errorf("no encoder: answered %d %s, want 502 saying why", status, got)
+	}
+	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); strings.Contains(audit, "computer.watch") {
+		t.Errorf("a watch was kept for video that never came: %s", audit)
+	}
+	for range 2 {
+		status, got := do(t, srv, http.MethodPost, path, `{"sdp": "offer"}`)
+		if status != http.StatusOK || !strings.Contains(got, `"answer to offer"`) {
+			t.Fatalf("answered %d %s", status, got)
+		}
+	}
+	if _, audit := do(t, srv, http.MethodGet, "/api/audit", ""); strings.Count(audit, "computer.watch") != 1 {
+		t.Errorf("want one watch in the audit log: %s", audit)
+	}
+	head.mu.Lock()
+	head.noShots = true
+	head.mu.Unlock()
+	status, got = do(t, srv, http.MethodPost, path, `{"sdp": "offer"}`)
+	if status != http.StatusConflict || !strings.Contains(got, "screenshots are turned off") {
+		t.Errorf("answered %d %s, want 409 saying screenshots are turned off", status, got)
+	}
+}
+
 // TestAScreenTheComputerCannotGiveSaysWhy checks that when the computer
 // gives no picture, the Console says why, and keeps no watch.
 func TestAScreenTheComputerCannotGiveSaysWhy(t *testing.T) {

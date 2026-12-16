@@ -730,6 +730,66 @@ export async function watchScreen(id: string, signal: AbortSignal, onFrame: (pic
   }
 }
 
+// videoWait is how long, in milliseconds, the screen's video may take to
+// start before the page gives it up and shows the stream of pictures.
+const videoWait = 8000;
+
+// watchVideo opens the computer's screen as video: one WebRTC connection
+// from this browser straight to the computer, the offer and the answer
+// passed through the Console. onVideo is given the video once it comes.
+// It returns when the connection ends after having shown video, and
+// signal ends it; it throws when no video comes, as on a computer with
+// no encoder or a network that lets no such connection through.
+export async function watchVideo(id: string, signal: AbortSignal, onVideo: (video: MediaStream) => void): Promise<void> {
+  const pc = new RTCPeerConnection();
+  try {
+    pc.addTransceiver("video", { direction: "recvonly" });
+    let came = false;
+    const over = new Promise<void>((resolve, reject) => {
+      const none = window.setTimeout(() => reject(new Error("The screen's video did not start")), videoWait);
+      pc.ontrack = (e) => {
+        came = true;
+        clearTimeout(none);
+        onVideo(e.streams[0] ?? new MediaStream([e.track]));
+      };
+      pc.onconnectionstatechange = () => {
+        if (["failed", "disconnected", "closed"].includes(pc.connectionState)) {
+          clearTimeout(none);
+          if (came) {
+            resolve();
+          } else {
+            reject(new Error("The screen's video could not connect"));
+          }
+        }
+      };
+      signal.addEventListener("abort", () => {
+        clearTimeout(none);
+        resolve();
+      });
+    });
+    await pc.setLocalDescription(await pc.createOffer());
+    // The offer is sent once it holds this browser's addresses, or after
+    // two seconds with those found by then.
+    await new Promise<void>((resolve) => {
+      const enough = window.setTimeout(resolve, 2000);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === "complete") {
+          clearTimeout(enough);
+          resolve();
+        }
+      };
+    });
+    const answer = await call<{ sdp: string }>("POST", at("computers", id, "screen", "rtc"), { sdp: pc.localDescription?.sdp });
+    if (signal.aborted) {
+      return;
+    }
+    await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+    await over;
+  } finally {
+    pc.close();
+  }
+}
+
 // headersEnd is where a part's headers end in bytes, just after their
 // empty line, or -1 when the empty line has not come yet.
 function headersEnd(bytes: Uint8Array): number {
