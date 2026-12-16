@@ -389,9 +389,15 @@ export function Speak({
     if (!canRecord) {
       return;
     }
+    // The app and Comm Head may both tell the same press: the second, a
+    // moment later, is the same press and not a new one.
+    let last = { detail: "", at: 0 };
     const pressed = (e: Event) => {
-      const start = (e as CustomEvent<string>).detail === "start";
-      if (start !== listens.current) {
+      const detail = (e as CustomEvent<string>).detail;
+      const start = detail === "start";
+      const again = detail === last.detail && Date.now() - last.at < 1500;
+      last = { detail, at: Date.now() };
+      if (!again && start !== listens.current) {
         beep(start ? 880 : 440);
         press.current();
       }

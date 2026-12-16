@@ -1,8 +1,9 @@
 // The program OpenSkydive.app runs: a window of its own that shows the
 // Console's page, with the Console and Comm Head started behind it and
-// stopped when it quits. The page also fits the island, a small panel at
-// the top of the screen that stays above the other programs while the
-// agent works in them.
+// stopped when it quits. The page also fits the island, a small pill at
+// the bottom of the screen that stays above the other programs while the
+// agent works in them. The app also watches the Fn key: two taps start
+// listening and one more stops it.
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
@@ -36,6 +37,11 @@ static NSString *const commhead = @"127.0.0.1:47880";
 @property NSTask *services;
 @property NSString *home;
 @property id<NSObject> atWork;
+@property BOOL fnDown;          // Fn is held at the last change
+@property BOOL fnAlone;         // no other key was pressed since Fn went down
+@property NSTimeInterval fnAt;  // when Fn went down
+@property NSTimeInterval tapAt; // when the last tap of Fn alone ended; 0 for none
+@property BOOL listening;       // two taps started listening, and no press stopped it yet
 @end
 
 @implementation App
@@ -77,6 +83,7 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	self.atWork = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical
 	                                                           reason:@"listening for what the person says"];
 	[self askForGrants];
+	[self watchTalkKey];
 	[self startServices];
 	[self showWhenStarted:0];
 }
@@ -200,15 +207,23 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	}
 }
 
-// buildIsland makes the island: a small rounded panel with no title bar,
-// at the top of the screen in the middle, above every other program's
+// islandWidth and the two heights of the island: a pill, and a taller
+// panel while an approval is asked.
+static const CGFloat islandWidth = 440, islandShort = 52, islandTall = 150;
+
+// islandFrame is where the island is at height: at the bottom of the
+// screen in the middle, above the Dock.
+static NSRect islandFrame(CGFloat height) {
+	NSRect screen = NSScreen.mainScreen.visibleFrame;
+	return NSMakeRect(NSMidX(screen) - islandWidth / 2, NSMinY(screen) + 14, islandWidth, height);
+}
+
+// buildIsland makes the island: a small pill with no title bar, at the
+// bottom of the screen in the middle, above every other program's
 // windows, in full screen and on every desktop too. A click on it does
 // not take the keyboard from the program the agent works in.
 - (void)buildIsland {
-	NSSize size = NSMakeSize(480, 190);
-	NSRect screen = NSScreen.mainScreen.visibleFrame;
-	NSRect at = NSMakeRect(NSMidX(screen) - size.width / 2, NSMaxY(screen) - size.height - 6, size.width, size.height);
-	self.island = [[Island alloc] initWithContentRect:at styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+	self.island = [[Island alloc] initWithContentRect:islandFrame(islandShort) styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
 	self.island.level = NSStatusWindowLevel;
 	self.island.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
 	self.island.hidesOnDeactivate = NO;
@@ -217,9 +232,9 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	self.island.backgroundColor = NSColor.clearColor;
 	self.island.hasShadow = YES;
 	self.island.contentView.wantsLayer = YES;
-	self.island.contentView.layer.cornerRadius = 26;
+	self.island.contentView.layer.cornerRadius = islandShort / 2;
 	self.island.contentView.layer.masksToBounds = YES;
-	self.island.contentView.layer.backgroundColor = [NSColor colorWithRed:0.12 green:0.125 blue:0.133 alpha:1].CGColor;
+	self.island.contentView.layer.backgroundColor = [NSColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94].CGColor;
 }
 
 // put moves the page into holder and has it fill it.
@@ -279,6 +294,64 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	}
 }
 
+// watchTalkKey watches the Fn key in every program: two taps of it alone
+// start listening, and the next press stops it. A press held longer than
+// a tap, or with another key, is Fn's own use and starts nothing. The page
+// is told as Comm Head tells it in a chat, so it works before any chat.
+- (void)watchTalkKey {
+	void (^seen)(NSEvent *) = ^(NSEvent *e) {
+		if (e.type == NSEventTypeKeyDown) {
+			self.fnAlone = NO;
+			return;
+		}
+		if (e.keyCode != 63) {
+			return; // another modifier
+		}
+		BOOL down = (e.modifierFlags & NSEventModifierFlagFunction) != 0;
+		NSTimeInterval now = NSDate.timeIntervalSinceReferenceDate;
+		if (down && !self.fnDown) {
+			self.fnDown = YES;
+			self.fnAlone = YES;
+			self.fnAt = now;
+			if (self.listening) {
+				// This press stops listening, and is no tap.
+				self.listening = NO;
+				self.tapAt = 0;
+				self.fnAlone = NO;
+				[self tellTalkKey:@"stop"];
+			}
+		} else if (!down && self.fnDown) {
+			self.fnDown = NO;
+			if (!self.fnAlone || now - self.fnAt > 0.35) {
+				self.tapAt = 0;
+			} else if (self.tapAt > 0 && self.fnAt - self.tapAt <= 0.45) {
+				self.tapAt = 0;
+				self.listening = YES;
+				[self tellTalkKey:@"start"];
+			} else {
+				self.tapAt = now;
+			}
+		}
+	};
+	NSEventMask mask = NSEventMaskFlagsChanged | NSEventMaskKeyDown;
+	[NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:seen];
+	[NSEvent addLocalMonitorForEventsMatchingMask:mask handler:^NSEvent *(NSEvent *e) {
+		seen(e);
+		return e;
+	}];
+}
+
+// tellTalkKey tells the page the talk key asked to start or stop
+// listening, and shows the island when it starts and the window is not
+// open, where the person sees it listen.
+- (void)tellTalkKey:(NSString *)what {
+	if ([what isEqual:@"start"] && !self.window.visible) {
+		[self showIsland:nil];
+	}
+	NSString *js = [NSString stringWithFormat:@"window.dispatchEvent(new CustomEvent('osd-talk-key', {detail: '%@'}))", what];
+	[self.page evaluateJavaScript:js completionHandler:nil];
+}
+
 // userContentController:didReceiveScriptMessage: does what the page asks
 // for: "island" when the agent starts to work, so the window is out of
 // its way, "window" when the person asks for it, and "yield" as each of
@@ -287,6 +360,8 @@ static NSString *const commhead = @"127.0.0.1:47880";
 // begins "mic: " is what the page's microphone did, kept in page.log in
 // the app's folder with its time: it says when the microphone listened,
 // heard and sent, never what was said.
+// "tall" and "short" set the island's height, taller while an approval
+// is asked.
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
 	if ([message.body isEqual:@"island"]) {
 		[self showIsland:nil];
@@ -294,6 +369,10 @@ static NSString *const commhead = @"127.0.0.1:47880";
 		[self showWindow:nil];
 	} else if ([message.body isEqual:@"yield"]) {
 		[self giveUpKeyboard];
+	} else if ([message.body isEqual:@"tall"] || [message.body isEqual:@"short"]) {
+		CGFloat height = [message.body isEqual:@"tall"] ? islandTall : islandShort;
+		[self.island setFrame:islandFrame(height) display:YES animate:self.island.visible];
+		self.island.contentView.layer.cornerRadius = height == islandShort ? islandShort / 2 : 18;
 	} else if ([message.body isKindOfClass:NSString.class] && [message.body hasPrefix:@"mic: "]) {
 		FILE *log = fopen([self.home stringByAppendingPathComponent:@"page.log"].fileSystemRepresentation, "a");
 		if (log) {

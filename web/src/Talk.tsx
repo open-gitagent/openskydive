@@ -47,7 +47,7 @@ const onTop = (window as { documentPictureInPicture?: { requestWindow(size: { wi
 // app is the program whose window shows this page, when the page is in
 // the product's own app and not in a browser: it is asked for the island,
 // a small panel kept above the other programs, or for the whole window.
-const app = (window as { webkit?: { messageHandlers?: { osd?: { postMessage(show: "island" | "window" | "yield"): void } } } }).webkit
+const app = (window as { webkit?: { messageHandlers?: { osd?: { postMessage(show: "island" | "window" | "yield" | "tall" | "short"): void } } } }).webkit
   ?.messageHandlers?.osd;
 
 // Talk is one chat with the agent on the first computer, which on a
@@ -132,6 +132,10 @@ export function Talk() {
       app?.postMessage("island");
     }
   }, [working]);
+  // The island is a small pill; an approval needs the room of a taller one.
+  useEffect(() => {
+    app?.postMessage(asked ? "tall" : "short");
+  }, [asked]);
   // A click on the island, on its orb or on Approve, leaves the keyboard
   // with the island, and the agent's next step then waits in vain for the
   // window it works in. The app is asked to give the keyboard back as

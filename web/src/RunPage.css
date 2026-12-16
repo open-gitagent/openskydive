@@ -120,7 +120,7 @@ main.run-page {
   border-radius: 4px;
 }
 
-/* The part playing is marked in orange, as where the run is. */
+/* The part playing is marked in violet, as where the run is. */
 .run-page .run-part.live {
   box-shadow: inset 2px 0 0 var(--accent);
 }
