@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -72,15 +73,26 @@ func screenRTC(pictures func() bool, source videoSource) http.HandlerFunc {
 	}
 }
 
+// videoAddresses are the settings that choose which of the computer's
+// addresses a video connection offers.
+//
+// A loopback address is offered too, so a browser on the computer itself
+// connects when it has no network. Link-local addresses, such as
+// "fe80::1" and "169.254.0.7", are left out: a computer with a dozen
+// network interfaces has one for each, every pair of them is tried
+// before the connection is made, and almost none can reach the browser.
+func videoAddresses() webrtc.SettingEngine {
+	var settings webrtc.SettingEngine
+	settings.SetIncludeLoopbackCandidate(true)
+	settings.SetIPFilter(func(ip net.IP) bool { return !ip.IsLinkLocalUnicast() })
+	return settings
+}
+
 // showVideo opens a connection for the browser's offer, starts the
 // screen's capture and sends its frames over the connection for as long
 // as it lasts. It returns the answer for the browser.
 func showVideo(offer string, source videoSource) (string, error) {
-	// A loopback address is offered too, so a browser on the computer
-	// itself connects when it has no network.
-	var settings webrtc.SettingEngine
-	settings.SetIncludeLoopbackCandidate(true)
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(settings)).NewPeerConnection(webrtc.Configuration{})
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(videoAddresses())).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		return "", fmt.Errorf("open a connection: %w", err)
 	}

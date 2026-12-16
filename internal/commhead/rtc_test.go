@@ -39,9 +39,7 @@ func pretendVideo(stopped chan<- struct{}) videoSource {
 // as a page does, and returns the connection and the route's answer.
 func offerVideo(t *testing.T, srv *httptest.Server) (*webrtc.PeerConnection, *http.Response, []byte) {
 	t.Helper()
-	var settings webrtc.SettingEngine
-	settings.SetIncludeLoopbackCandidate(true)
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(settings)).NewPeerConnection(webrtc.Configuration{})
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(videoAddresses())).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}
