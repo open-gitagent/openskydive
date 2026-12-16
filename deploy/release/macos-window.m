@@ -45,7 +45,7 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[NSApp activateIgnoringOtherApps:YES];
 
 	[self say:@"Starting OpenSkydive…"];
-	[self forgetStaleGrants];
+	[self askForGrants];
 	[self startServices];
 	[self showWhenStarted:0];
 }
@@ -56,16 +56,20 @@ static NSString *const commhead = @"127.0.0.1:47880";
 	[self.page loadHTMLString:html baseURL:nil];
 }
 
-// forgetStaleGrants clears what macOS holds about this app for each
-// permission it says the app does not have, so that asking for it asks
-// the person afresh.
+// askForGrants has macOS ask the person for Accessibility and Screen
+// Recording where the app has not got them, which lists the app, by its
+// name, on their pages in System Settings.
 //
-// An app with no Developer ID is known to macOS by its exact build. A
-// grant given to an earlier build stays switched on in System Settings
-// and is refused to this one, and a person who sees the switch on cannot
-// tell why nothing works. Comm Head and the driver are judged as this
-// app, which started them.
-- (void)forgetStaleGrants {
+// The app asks, not Comm Head: Comm Head and the driver are allowed what
+// this app is, as it started them, and a request made by Comm Head can
+// be listed under its program's name, "commhead", once for each build,
+// where a person cannot tell which line to switch on.
+//
+// What macOS holds about the app is cleared first. An app with no
+// Developer ID is known to macOS by its exact build: a grant given to an
+// earlier build stays switched on in System Settings and is refused to
+// this one.
+- (void)askForGrants {
 	NSDictionary<NSString *, NSNumber *> *granted = @{
 		@"Accessibility": @(AXIsProcessTrusted()),
 		@"ScreenCapture": @(CGPreflightScreenCaptureAccess()),
@@ -74,6 +78,12 @@ static NSString *const commhead = @"127.0.0.1:47880";
 		if (!granted[service].boolValue) {
 			[[NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/tccutil"] arguments:@[@"reset", service, NSBundle.mainBundle.bundleIdentifier] error:nil terminationHandler:nil] waitUntilExit];
 		}
+	}
+	if (!granted[@"Accessibility"].boolValue) {
+		AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef) @{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES});
+	}
+	if (!granted[@"ScreenCapture"].boolValue) {
+		CGRequestScreenCaptureAccess();
 	}
 }
 
