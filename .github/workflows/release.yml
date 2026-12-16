@@ -1,0 +1,92 @@
+# Builds what a person downloads, when a version is tagged: the .dmg for
+# both Mac processors, the one-file .exe for both Windows processors and
+# the Linux archive, into a draft release the owner reads and publishes.
+#
+# Nothing here is signed: a Developer ID and a Windows code-signing
+# certificate are not in the repository. Until they are, macOS asks a
+# person to allow the app by hand, and Windows may block the .exe.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Each job's token reads the repository; only the jobs that add files to
+# the release may write to it.
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # The draft the other jobs add their files to.
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: gh release create "$VERSION" --draft --verify-tag --title "OpenSkydive $VERSION" --generate-notes
+
+  # The .dmg holds programs that use the system's own screen capture and
+  # encoder, so each processor's is built on a Mac, with its C compiler.
+  macos:
+    needs: draft
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        arch: [arm64, amd64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: make dmg VERSION="$VERSION"
+        env:
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "1"
+      - run: gh release upload "$VERSION" "dist/$VERSION/OpenSkydive-$VERSION-${{ matrix.arch }}.dmg"
+
+  # The Windows programs need no C compiler, so both are built on Linux.
+  windows:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: make exe VERSION="$VERSION" EXE_ARCH=${{ matrix.arch }}
+      - run: gh release upload "$VERSION" "dist/$VERSION/OpenSkydive-$VERSION-${{ matrix.arch }}.exe"
+
+  linux:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - run: sh deploy/release/release.sh "$VERSION" linux/amd64
+      - run: gh release upload "$VERSION" "dist/$VERSION/openskydive-$VERSION-linux-amd64.tar.gz"

@@ -113,6 +113,9 @@ dependencies, standard library first, no feature left half built.
   into `dist/`; `make exe`: OpenSkydive as one file for a Windows computer
   of `EXE_ARCH`. Both start one person's own computer through the quick
   start's script, and neither is signed.
+- A `v*` tag builds the downloads into a draft release: the `.dmg` and the
+  `.exe` for both processors and the Linux archive, unsigned
+  (`.github/workflows/release.yml`).
 - `bin/desktop-driver mcp`: the driver's tools over MCP on stdin and stdout;
   settings `DRIVER_VERIFY` (warn, required, off) and `DRIVER_SCREENSHOTS` (on,
   off). `bin/desktop-driver version` prints its version.
