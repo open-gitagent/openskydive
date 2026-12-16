@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/open-gitagent/openskydive/internal/model"
 	"github.com/open-gitagent/openskydive/internal/protocol"
+	"github.com/open-gitagent/openskydive/internal/speech"
 )
 
 // keySettings names, for each connector the Console calls, the setting
@@ -44,6 +46,51 @@ func (m *modelFailed) Unwrap() error { return m.err }
 // models are the Console's clients of the model services, by connector:
 // one for each connector it was given a key for.
 type models map[string]*model.Client
+
+// heldModels are the Console's clients of the model services and of the
+// speech service (nil with no key for it) as they are now: those it
+// started with a key for, and those a person entered a key for since.
+type heldModels struct {
+	mu     sync.RWMutex
+	models models
+	speech *speech.Client
+}
+
+// named finds the model ref among the clients held now, as models.named
+// says.
+func (h *heldModels) named(ref string) (*model.Client, string, error) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.models.named(ref)
+}
+
+// all are the clients held now, by connector.
+func (h *heldModels) all() models {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return maps.Clone(h.models)
+}
+
+// hears is the speech service's client held now; nil for none.
+func (h *heldModels) hears() *speech.Client {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.speech
+}
+
+// set takes c as the client of connector from now on, and sp as the
+// speech service's when it is not nil.
+func (h *heldModels) set(connector string, c *model.Client, sp *speech.Client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.models == nil {
+		h.models = models{}
+	}
+	h.models[connector] = c
+	if sp != nil {
+		h.speech = sp
+	}
+}
 
 // modelClients are the clients of the connectors cfg holds a key for.
 func modelClients(cfg Config) models {
@@ -96,8 +143,9 @@ type offered struct {
 // has a key for offers, in the order of the connectors' names. A service
 // that cannot be listed says why in its place, so the others are still
 // shown. 503 on a Console with no model service's key.
-func listModels(m models) routeFunc {
+func listModels(held *heldModels) routeFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
+		m := held.all()
 		if len(m) == 0 {
 			return fmt.Errorf("%w: set one of %s", errNoModelKey, strings.Join(slices.Sorted(maps.Values(keySettings)), ", "))
 		}

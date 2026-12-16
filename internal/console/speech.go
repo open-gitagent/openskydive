@@ -36,14 +36,16 @@ const (
 )
 
 // hearSpeech answers POST /api/speech with the words spoken in a clip,
-// {"text": "..."}, through sp, nil when the Console has no speech key.
+// {"text": "..."}, through the speech service's client m holds, nil when
+// the Console has no speech key.
 //
 // The clip comes inside JSON, {"kind": "audio/webm", "clip": "<base64>"},
 // not as a body of sound: every change the Console takes is JSON, which
 // another site's page cannot send it. Neither the clip nor its words are
 // kept or logged.
-func hearSpeech(sp *speech.Client) routeFunc {
+func hearSpeech(m *heldModels) routeFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
+		sp := m.hears()
 		if sp == nil {
 			return errNoSpeech
 		}

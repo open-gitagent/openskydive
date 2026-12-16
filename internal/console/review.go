@@ -52,7 +52,7 @@ type reviewed struct {
 // recording has or a note, others left out. 400 while it records or with
 // no draft, 503 on a Console with no key for the model's service, 502
 // when the service fails.
-func reviewRecording(h *recordingsHeld, m models) routeFunc {
+func reviewRecording(h *recordingsHeld, m *heldModels) routeFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		rec, err := h.get(r.Context(), r.PathValue("id"))
 		if err != nil {

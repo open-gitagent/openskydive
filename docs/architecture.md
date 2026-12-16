@@ -282,7 +282,7 @@ Comm Head's configuration, from its environment (its own settings,
 | Variable | Means |
 |---|---|
 | `COMMHEAD_OPENAI_URL`, `COMMHEAD_LYZR_URL` | A model service's address for the agent, when it is not at its usual place: https, a host and the service's version alone (`/v1`, `/v4`) |
-| `COMMHEAD_VAULT` | `azure` or `aws`; `env` for the development vault, on an address of this computer alone; or not set for no vault |
+| `COMMHEAD_VAULT` | `azure` or `aws`; `env` for the development vault and `local` for a file of keys (`COMMHEAD_VAULT_KEYS`), each on an address of this computer alone; or not set for no vault |
 | `COMMHEAD_VAULT_URL` | The vault, such as `https://<name>.vault.azure.net` |
 | `COMMHEAD_AZURE_CLIENT_ID` | With a managed identity: which one, when the AVD has several. With app credentials: the app registration |
 | `COMMHEAD_AZURE_TENANT_ID`, `COMMHEAD_AZURE_CLIENT_SECRET` | App credentials, only outside Azure; never logged |
@@ -305,6 +305,8 @@ web page's origin refused (`internal/access`):
 | `POST /api/computers/{id}/confirm` | A person has checked a changed address or certificate: its triggers play again |
 | `POST /api/computers/{id}/health-check` | Reach its Comm Head, report version and health |
 | `PUT /api/computers/{id}/vault`, `POST /api/computers/{id}/vault-test` | Its vault settings, nothing secret, sent to its Comm Head; ask its Comm Head to test its vault |
+| `GET /api/computers/{id}/permissions`, `POST /api/computers/{id}/permissions/{name}` | What its system lets the agent do, and asking the person there for one: both asked of its Comm Head |
+| `GET /api/setup`, `PUT /api/setup/keys/{id}` | Which model services the Console has a key for; a key a person enters for `openai` or `anthropic`, checked with the service and kept in the Console's key file |
 | `PUT /api/computers/{id}/settings` | Its screenshots on or off, sent to its Comm Head, which keeps them; between sessions only |
 | `GET /api/computers/{id}/screen` | A picture of its screen, live; each watch kept in the audit log |
 | `GET /api/computers/{id}/screen/stream` | Its screen as it changes, one answer that stays open; the watch kept in the audit log |
@@ -342,6 +344,7 @@ the access token:
 | `DELETE /v1/sessions/{id}` | The Console has saved every event: forget the session |
 | `PUT /v1/vault` | Take the Console's vault settings, nothing secret, and keep them for the next start |
 | `POST /v1/vault/test` | Sign in to the vault and check it allows reads; nothing is read back |
+| `GET /v1/permissions`, `POST /v1/permissions/{name}` | What the system lets Comm Head do (Accessibility, Screen Recording); have it ask the person there for one |
 | `PUT /v1/settings` | Take the computer's settings (screenshots on or off) and keep them, the only copy; refused while a session runs |
 | `POST /v1/recordings`, `GET /v1/recordings/{id}/events`, `POST /v1/recordings/{id}/stop` | Record the person's actions, streamed as they come |
 

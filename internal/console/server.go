@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/open-gitagent/openskydive/internal/computers"
+	"github.com/open-gitagent/openskydive/internal/model"
 	"github.com/open-gitagent/openskydive/internal/speech"
 	"github.com/open-gitagent/openskydive/internal/store"
 	"github.com/open-gitagent/openskydive/internal/triggers"
@@ -61,15 +62,15 @@ type keeper interface {
 }
 
 // parts are what the routes answer with: the computers, the store, the
-// follower of sessions' events, the model services it has a key for, the
-// speech service (nil when it has no key for it), the recordings held,
-// and when each computer's screen was last shown.
+// follower of sessions' events, the model and speech services it has a
+// key for, where a key a person enters is kept, the recordings held, and
+// when each computer's screen was last shown.
 type parts struct {
 	reg     *computers.Registry
 	st      keeper
 	f       *follower
-	models  models
-	sp      *speech.Client
+	models  *heldModels
+	entered *entered
 	recs    *recordingsHeld
 	watched *watches
 	lg      *log.Logger
@@ -106,6 +107,9 @@ type Config struct {
 	// LyzrURL is Lyzr's address, and LyzrKey the account's key; "" for no
 	// key.
 	LyzrURL, LyzrKey string
+	// KeysFile keeps the keys a person enters on the Setup screen, which
+	// win over OpenAIKey and AnthropicKey; "" to take none there.
+	KeysFile string
 	// DatabaseURL is the Postgres database the Console keeps its records
 	// in; "" to keep them in memory, lost when it stops. Key seals the
 	// secrets kept there (Comm Head access tokens, the triggers' secrets
@@ -128,6 +132,10 @@ type Config struct {
 // and waits up to 15 seconds for the requests under way, as long as a
 // health check may take.
 func Serve(ctx context.Context, cfg Config, lg *log.Logger) error {
+	cfg, err := keysFrom(cfg)
+	if err != nil {
+		return err
+	}
 	var st keeper = store.NewMemory()
 	if cfg.DatabaseURL != "" {
 		p, err := store.Open(ctx, cfg.DatabaseURL, cfg.Key)
@@ -146,8 +154,10 @@ func Serve(ctx context.Context, cfg Config, lg *log.Logger) error {
 	follows, stopFollowing := context.WithCancel(context.WithoutCancel(ctx))
 	ps := newParts(follows, st, modelClients(cfg), lg)
 	ps.allowPrivate = cfg.AllowPrivateCallbacks
+	ps.entered.file = cfg.KeysFile
+	ps.entered.urls = map[string]string{model.OpenAIConnector: cfg.OpenAIURL, model.AnthropicConnector: cfg.AnthropicURL}
 	if cfg.OpenAIKey != "" {
-		ps.sp = speech.New(cfg.OpenAIURL, cfg.OpenAIKey)
+		ps.models.speech = speech.New(cfg.OpenAIURL, cfg.OpenAIKey)
 	}
 	var n *notifier
 	if cfg.NotifyURL != "" {
@@ -207,6 +217,8 @@ func Serve(ctx context.Context, cfg Config, lg *log.Logger) error {
 func newParts(ctx context.Context, st keeper, m models, lg *log.Logger) parts {
 	reg := computers.NewRegistry(st)
 	closing := make(chan struct{})
-	return parts{reg: reg, st: st, f: newFollower(ctx, reg, st, lg), models: m, recs: newRecordingsHeld(ctx, reg, st, lg, closing), watched: newWatches(), lg: lg,
+	return parts{reg: reg, st: st, f: newFollower(ctx, reg, st, lg), models: &heldModels{models: m},
+		entered: &entered{urls: map[string]string{model.OpenAIConnector: model.OpenAIAddress, model.AnthropicConnector: model.AnthropicAddress}},
+		recs:    newRecordingsHeld(ctx, reg, st, lg, closing), watched: newWatches(), lg: lg,
 		refused: newRefusals(), replays: triggers.NewReplays(), closing: closing}
 }

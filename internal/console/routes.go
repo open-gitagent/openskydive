@@ -40,6 +40,8 @@ func routes(p parts, token string, built fs.FS) http.Handler {
 	api.Handle("DELETE /api/computers/{id}", audit("computer.remove", errs(removeComputer(p))))
 	api.Handle("POST /api/computers/{id}/health-check", errs(checkHealth(p.reg)))
 	api.Handle("POST /api/computers/{id}/vault-test", errs(testVault(p.reg)))
+	api.Handle("GET /api/computers/{id}/permissions", errs(permissions(p.reg)))
+	api.Handle("POST /api/computers/{id}/permissions/{name}", errs(permissions(p.reg)))
 	api.Handle("PUT /api/computers/{id}/vault", audit("vault.change", errs(setVault(p.reg))))
 	api.Handle("PUT /api/computers/{id}/settings", audit("computer.settings", errs(setSettings(p.reg))))
 	api.Handle("GET /api/computers/{id}/screen", errs(showScreen(p, token != "")))
@@ -79,7 +81,9 @@ func routes(p parts, token string, built fs.FS) http.Handler {
 	api.Handle("POST /api/recordings/{id}/accept", errs(acceptSuggestion(p.recs)))
 	api.Handle("POST /api/recordings/{id}/review", errs(reviewRecording(p.recs, p.models)))
 	api.Handle("GET /api/models", errs(listModels(p.models)))
-	api.Handle("POST /api/speech", errs(hearSpeech(p.sp)))
+	api.Handle("POST /api/speech", errs(hearSpeech(p.models)))
+	api.Handle("GET /api/setup", errs(getSetup(p.entered, p.models)))
+	api.Handle("PUT /api/setup/keys/{id}", audit("key.save", errs(putKey(p.entered, p.models))))
 	api.Handle("GET /api/audit", errs(listAudit(p.st)))
 	// The workflow is named {workflow}, not {id}, so the audit log keeps
 	// the trigger made, from the answer, as what was done to.
@@ -150,7 +154,7 @@ func answerErrors(lg *log.Logger, h routeFunc) http.Handler {
 		case errors.Is(err, computers.ErrNotFound), errors.Is(err, store.ErrNotFound), errors.Is(err, errNoRoute), errors.Is(err, errNoRecording):
 			status = http.StatusNotFound
 		case errors.Is(err, computers.ErrNameTaken), errors.Is(err, errWorkflowNameTaken), errors.Is(err, store.ErrConflict), errors.Is(err, errBusy), errors.Is(err, errNotSteered), errors.Is(err, errInUse), errors.Is(err, errNotTried), errors.Is(err, errStillRecording), errors.Is(err, errNoPicture),
-			errors.Is(err, errNoChatRecording):
+			errors.Is(err, errNoChatRecording), errors.Is(err, errNoKeysFile):
 			status = http.StatusConflict
 		case errors.As(err, &refused), errors.As(err, &failed):
 			status = http.StatusBadGateway

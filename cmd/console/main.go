@@ -16,7 +16,10 @@
 // CONSOLE_OPENAI_KEY, whose key also turns speech into text for the
 // microphone in a chat's message box (no microphone when not set),
 // CONSOLE_ANTHROPIC_URL and CONSOLE_ANTHROPIC_KEY, and
-// CONSOLE_LYZR_URL and CONSOLE_LYZR_KEY; and CONSOLE_DATABASE_URL,
+// CONSOLE_LYZR_URL and CONSOLE_LYZR_KEY; CONSOLE_KEYS_FILE, a file that
+// keeps the OpenAI and Anthropic keys a person enters on the Setup screen,
+// for a Console on one person's own computer (no key is entered there
+// when not set); and CONSOLE_DATABASE_URL,
 // the Postgres database the Console keeps its records in (in memory, lost
 // when it stops, when not set), with CONSOLE_KEY, the 32-byte key, in hex
 // or base64, that seals the Comm Head access tokens and trigger secrets
@@ -94,6 +97,7 @@ func configFrom(getenv func(string) string) (console.Config, error) {
 	cfg.OpenAIURL, cfg.OpenAIKey = cmp.Or(getenv("CONSOLE_OPENAI_URL"), model.OpenAIAddress), getenv("CONSOLE_OPENAI_KEY")
 	cfg.AnthropicURL, cfg.AnthropicKey = cmp.Or(getenv("CONSOLE_ANTHROPIC_URL"), model.AnthropicAddress), getenv("CONSOLE_ANTHROPIC_KEY")
 	cfg.LyzrURL, cfg.LyzrKey = cmp.Or(getenv("CONSOLE_LYZR_URL"), model.LyzrAddress), getenv("CONSOLE_LYZR_KEY")
+	cfg.KeysFile = getenv("CONSOLE_KEYS_FILE")
 	// A service's key goes to its address with every call, and each call's
 	// path is the service's own, after it.
 	//

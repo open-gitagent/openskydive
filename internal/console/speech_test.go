@@ -60,7 +60,7 @@ func TestASpokenClipIsTurnedIntoText(t *testing.T) {
 		{"no key", nil, clip, http.StatusServiceUnavailable, "the Console has no speech key: set CONSOLE_OPENAI_KEY"},
 	} {
 		p := testParts(t, nil)
-		p.sp = c.client
+		p.models.speech = c.client
 		srv := httptest.NewServer(routes(p, "", fstest.MapFS{}))
 		status, body := do(t, srv, http.MethodPost, "/api/speech", c.body)
 		srv.Close()

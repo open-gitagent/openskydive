@@ -75,7 +75,7 @@ var fenced = regexp.MustCompile("(?s)```[a-zA-Z]*\\s*\\n(.*?)```")
 // until checked there. 503 on a Console
 // with no key for the model's service, 502 with the service's reason when
 // it gives no answer.
-func draftWorkflow(m models) routeFunc {
+func draftWorkflow(m *heldModels) routeFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		var in struct {
 			Description string `json:"description"`

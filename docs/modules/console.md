@@ -27,6 +27,9 @@ in memory when it is given no database (the store's note).
 | `DELETE /api/computers/{id}` | Removes it. Answers `200` with `{"id", "name"}`, the name kept as the audit entry's words; `409` while a session runs on it or a person records on it, as its Comm Head would play on with nobody able to see or stop it |
 | `POST /api/computers/{id}/health-check` | A health check: asks its Comm Head for `GET /v1/health`, keeps the result as the computer's last health check, and answers it. The Console also checks every computer by itself once a minute, so a card says a Comm Head stopped answering without anyone asking |
 | `POST /api/computers/{id}/vault-test` | Asks its Comm Head to test its vault (`POST /v1/vault/test`) and answers what it said: `{"connected": true}`, or `{"connected": false, "problem": "…"}`, a Comm Head not reached or refusing the token among the problems. Nothing is kept. Waits up to 45 seconds |
+| `GET /api/computers/{id}/permissions`, `POST /api/computers/{id}/permissions/{name}` | What the computer's system lets the agent do, `{"accessibility", "screen"}`, and asking the person there for the one named: each passed to its Comm Head (`/v1/permissions`) and its answer passed back; `502` when it cannot be asked |
+| `GET /api/setup` | `{"enter", "keys"}`: whether keys are entered on this Console (it has a key file), and for `openai` and `anthropic` whether it has a key |
+| `PUT /api/setup/keys/{id}` | `{"key"}`: the key a person enters for the connector `{id}`, `openai` or `anthropic`. It is checked by listing the service's models with it, kept in the key file under the name Comm Head's vault reads (`openai-api-key`), and used from then on, OpenAI's for speech too. `200` with the state as `GET /api/setup`; `400` for a key the service refuses, with its reason and never the key; `409` on a Console with no key file. Kept in the audit log as `key.save`, the connector alone |
 | `POST /api/computers/{id}/targets` | The target check of a saved workflow on the computer: the body names the `workflow` and its `version` (the newest when left out) and gives the `inputs` and `rows` or `rows_csv` a session of it would be given, which are sent to the computer and never kept. The values are fitted to the workflow first, `400` when they do not fit; then the computer's Comm Head is asked (`POST /v1/targets`) and its answer passed on: `{"steps": [{"step", "state", "text"}]}`, `state` one of `one`, `several`, `none`, `no_window`, `unknown`. `409` with the computer's reason while a session or a recording runs there; `502` for any other refusal, such as a Comm Head too old to have the route. New run shows it under **Check the targets**: the workflow's steps, each with how the screen shows its target now, and why when it is not found as one element |
 | `GET /api/computers/{id}/screen` | A picture of the computer's screen from its Comm Head (`GET /v1/screen`), passed on whole as `image/png` with `Cache-Control: no-store`, up to 16 MiB; `409` saying so when the computer's screenshots are turned off, a setting, not a failure; `502` with the computer's reason when it gives none otherwise. It answers while a run or a trial plays there, waiting for the driver between two of its steps. A picture after a minute or more with none starts a watch, kept in the audit log as `computer.watch` before the picture is shown, the computer's other pictures waiting for it meanwhile; the page asks for one about every second |
 | `GET /api/computers/{id}/screen/stream` | The computer's screen as it changes, from its Comm Head (`GET /v1/screen/stream`), passed on as it comes in the form the computer sends it, until the person stops watching. The page's screen follows it, and asks again five seconds after it ends. One watch is kept in the audit log, before anything is shown; `409` when the computer's screenshots are off |
@@ -129,10 +132,12 @@ stop signal; `console version` prints its build.
 | `CONSOLE_OPENAI_URL`, `CONSOLE_OPENAI_KEY` | The address of OpenAI, or of a service that speaks its API (`https://api.openai.com` when not set), and the account's key there, which also turns speech into text for the microphone in a chat's message box; without the key the Console runs, and a route that needs it says to set it |
 | `CONSOLE_ANTHROPIC_URL`, `CONSOLE_ANTHROPIC_KEY` | The Anthropic connector's address (its own when not set) and the account's key (the model note) |
 | `CONSOLE_LYZR_URL`, `CONSOLE_LYZR_KEY` | The Lyzr connector's address (its own when not set) and the account's key (the model note) |
+| `CONSOLE_KEYS_FILE` | A file that keeps the keys a person enters on the Setup screen, for a Console on one person's own computer: a JSON object of each secret's name and value, written whole and read only by the Console's user. Its keys win over `CONSOLE_OPENAI_KEY` and `CONSOLE_ANTHROPIC_KEY` at start. Comm Head on the same computer reads the same file as its local vault (`COMMHEAD_VAULT=local`). Not set: no key is entered on the page |
 
 **The page** (`web/`: React and TypeScript, built by Vite into `web/dist`):
-screens named by the address's hash (`#/runs/s_1`): an off-white sidebar of sections in two groups (Work:
-Overview, Runs, Workflows, Recordings, Computers; Admin: Agents, Vault, Audit log), the
+screens named by the address's hash (`#/runs/s_1`): an off-white sidebar of sections: Talk and Setup, and under Advanced,
+shown when asked for, Overview, Runs, Workflows, Recordings, Computers,
+Agents, Vault and Audit log; the
 lockup and "Desktop Agent" at its head, the section you are in a white
 raised item, folding to a rail of icons (on a run's page by itself, unless
 the person chose otherwise); a top bar with the sail and the section, a
@@ -162,7 +167,22 @@ is 3.4:1. The font file, its licence beside it, is
 served from `web/public/fonts` and loaded first, so the page asks nothing
 of another site and does not redraw in another face.
 
-- **Overview** (`#/overview`, the first screen): a greeting, three
+- **Talk** (`#/talk`, the first screen): one box, "What should I do on
+  this computer?". Start starts a chat on the first computer with the
+  agent named `operator`, asking before it sends or saves, and shows the
+  chat; with nothing typed it starts for the person to speak. A chat
+  already going on the computer is opened, not started twice. A Console
+  with a key file and no key shows Setup first. The computer's health is
+  checked as the screen opens.
+- **Setup** (`#/setup`): the key for OpenAI or Claude, each checked and
+  saved (`PUT /api/setup/keys/{id}`), saying plainly that voice needs an
+  OpenAI key; then what the first computer's system allows
+  (Accessibility, Screen Recording), read again every three seconds, with
+  Grant having the system ask; and the browser's microphone. Saving a key
+  sets the `operator` agent to what the keys can run: the real-time model
+  in the live harness with an OpenAI key, Claude in Comm Head's own loop
+  with a Claude key alone.
+- **Overview** (`#/overview`): a greeting, three
   insight cards over soft tints (runs failed in 7 days, computers not
   ready, rows done today), each opening its screen; runs today, rows done
   today, the success rate and the runs played with an agent over 7 days,
@@ -636,6 +656,9 @@ browser that types check against the API.
 | `internal/console/triggers.go` | The handlers of the triggers and their hook, and what the dispatcher asks of the Console (the triggers note) |
 | `web/src/api.ts` | The API as the page calls it, with the access token; a session's events read through `fetch` |
 | `web/src/App.tsx`, `web/src/route.ts`, `web/src/Icon.tsx`, `web/src/Jump.tsx` | The frame (the sections, the top bar, the theme, the fold), the screen the hash names, the token form; the icons; the jump list |
+| `internal/console/setup.go`, `web/src/Setup.tsx` | The key file, `GET /api/setup` and `PUT /api/setup/keys/{id}`; the Setup screen |
+| `internal/console/permissions.go` | The pass-through of a computer's permissions |
+| `web/src/Talk.tsx` | The Talk screen |
 | `web/src/Overview.tsx` | The overview's greeting, insight cards, figures, chart, running and recent runs, computers |
 | `web/src/Chat.tsx`, `web/src/Reply.tsx` | Ask the agent, a chat run as a conversation, and the box that tells the agent something; an agent's reply, its markdown read |
 | `web/src/Vault.tsx`, `web/src/Audit.tsx` | The vault settings of each computer; the audit log |
