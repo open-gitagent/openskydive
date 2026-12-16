@@ -62,6 +62,7 @@ the driver and the apps it opens covers them too):
 |---|---|
 | `COMMHEAD_VAULT` | `azure` or `aws`; `env` for the development vault, refused unless `COMMHEAD_ADDR` answers this computer alone; not set for no vault. Any other value stops Comm Head at start |
 | `COMMHEAD_SECRET_<NAME>` | With `env`: a secret, such as `COMMHEAD_SECRET_OPENAI_API_KEY` for the key of the agent's model |
+| `COMMHEAD_VAULT_KEYS` | With `local`: the file that holds the secrets, a JSON object of each name and its value, such as `{"openai-api-key": "…"}`. The Console on the same computer writes it as a person enters a model's key (`CONSOLE_KEYS_FILE`); it is read at each session's start, so a key entered while Comm Head runs is found. `local`, as `env`, is refused unless `COMMHEAD_ADDR` answers this computer alone |
 | `COMMHEAD_VAULT_URL` | The vault, `https://<name>.vault.azure.net` |
 | `COMMHEAD_AZURE_CLIENT_ID` | With a managed identity: which one, when the machine has several (optional). With app credentials: the app registration (required) |
 | `COMMHEAD_AZURE_TENANT_ID`, `COMMHEAD_AZURE_CLIENT_SECRET` | App credentials: both set. Neither: the machine's managed identity. One alone stops Comm Head at start |
@@ -173,8 +174,9 @@ connection**; it has no field for a key or a secret.
   the Console can send settings again. A key is taken only from its
   own environment, and only when the settings sign in with one; signing in
   as the machine drops any key set there.
-- **One interface, four adapters**: Azure, AWS, the development vault of
-  Comm Head's environment, and a pretend vault in Comm Head's tests. Another kind of vault is one more, when a client needs
+- **One interface, five adapters**: Azure, AWS, the development vault of
+  Comm Head's environment, the local vault of a file on the computer, and
+  a pretend vault in Comm Head's tests. Another kind of vault is one more, when a client needs
   it.
 - **The settings reach Comm Head as `Config.Vault`, `Config.Azure` and
   `Config.AWS`**:
@@ -221,6 +223,7 @@ connection**; it has no field for a key or a secret.
 | `internal/vault/aws.go` | `NewAWS`: the region rule, an access key, the instance role (IMDSv2), `Read`, `Test` (STS first), `About` |
 | `internal/vault/sign.go` | AWS's Signature V4 |
 | `internal/vault/env.go` | `NewEnv`: the development vault, secrets from Comm Head's environment |
+| `internal/vault/local.go` | `NewLocal`: the local vault, secrets from a file on the computer, for a person who runs the Console and Comm Head on their own computer |
 | `internal/commhead/vault.go` | `openVault` from Comm Head's settings; `POST /v1/vault/test` |
 | `internal/vault/*_test.go` | `azure_test.go` and `aws_test.go` (each against a pretend cloud), `pretend_test.go` (what they share), `sign_test.go` (AWS's examples), `env_test.go` (the development vault) |
 
@@ -246,6 +249,12 @@ connection**; it has no field for a key or a secret.
   credentials; for AWS, its real STS refusing a made-up key.
 
 ## Weak spots
+
+- **The local vault's file holds its keys as they are**: only the user
+  Comm Head runs as reads it (mode `0600`, or the user's own folder on
+  Windows), which keeps other users out and no program that user runs.
+  It is for one person's own computer; a shared computer takes a cloud
+  vault.
 
 - **Two saves of one computer's vault at once from two Consoles' tabs**
   may leave the Console showing one and the computer using the other: Comm

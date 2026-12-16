@@ -12,7 +12,9 @@
 // token, at least 32 characters, without which it does not start; and
 // COMMHEAD_SESSIONS, the folder that keeps each session's events (the
 // user's cache folder's commhead/sessions when not set); and the vault's:
-// COMMHEAD_VAULT (azure, aws, env, or not set for none); for Azure,
+// COMMHEAD_VAULT (azure, aws, env, local, or not set for none); for
+// local, COMMHEAD_VAULT_KEYS, the file of keys the Console on this
+// computer writes; for Azure,
 // COMMHEAD_VAULT_URL and COMMHEAD_AZURE_CLIENT_ID, with
 // COMMHEAD_AZURE_TENANT_ID and COMMHEAD_AZURE_CLIENT_SECRET outside Azure;
 // for AWS, COMMHEAD_AWS_REGION, with COMMHEAD_AWS_ACCESS_KEY_ID and
@@ -160,9 +162,10 @@ func configFrom(getenv func(string) string) (commhead.Config, error) {
 		cfg.ModelURLs[service.connector] = address
 	}
 	cfg.Vault = getenv("COMMHEAD_VAULT")
-	if cfg.Vault == protocol.VaultEnv && !local {
-		return cfg, fmt.Errorf("COMMHEAD_VAULT=env is for this computer alone: COMMHEAD_ADDR is %s", cfg.Addr)
+	if (cfg.Vault == protocol.VaultEnv || cfg.Vault == protocol.VaultLocal) && !local {
+		return cfg, fmt.Errorf("COMMHEAD_VAULT=%s is for this computer alone: COMMHEAD_ADDR is %s", cfg.Vault, cfg.Addr)
 	}
+	cfg.VaultKeys = getenv("COMMHEAD_VAULT_KEYS")
 	cfg.Azure.Address = getenv("COMMHEAD_VAULT_URL")
 	cfg.Azure.TenantID = getenv("COMMHEAD_AZURE_TENANT_ID")
 	cfg.Azure.ClientID = getenv("COMMHEAD_AZURE_CLIENT_ID")

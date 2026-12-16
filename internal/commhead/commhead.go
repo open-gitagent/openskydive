@@ -34,8 +34,10 @@ type Config struct {
 	// Build is Comm Head's version.
 	Build string
 	// Vault is the kind of vault the computer reads its secrets from:
-	// "azure", "aws", or "" for none.
+	// "azure", "aws", "env", "local", or "" for none.
 	Vault string
+	// VaultKeys is the file the local vault reads its secrets from.
+	VaultKeys string
 	// Azure is how Comm Head reaches its vault in Azure Key Vault.
 	Azure vault.AzureSettings
 	// AWS is how Comm Head reaches its vault in AWS Secrets Manager.

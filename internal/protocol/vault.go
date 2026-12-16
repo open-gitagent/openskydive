@@ -30,10 +30,15 @@ type Vault struct {
 // VaultEnv is the development vault: secrets from Comm Head's own
 // environment, for trying the agent on a developer's computer. Only Comm
 // Head's settings name it, never the Console's.
+//
+// VaultLocal is the local vault: secrets in a file on the computer, which
+// the Console beside Comm Head writes as a person enters a model's key.
+// Only Comm Head's settings name it too.
 const (
 	VaultAzure = "azure"
 	VaultAWS   = "aws"
 	VaultEnv   = "env"
+	VaultLocal = "local"
 )
 
 // How Comm Head signs in to its vault, as Vault says it: in Azure, as the

@@ -195,8 +195,13 @@ func openVault(cfg Config) (vault.Vault, error) {
 		return v, nil
 	case protocol.VaultEnv:
 		return vault.NewEnv(os.Environ()), nil
+	case protocol.VaultLocal:
+		if cfg.VaultKeys == "" {
+			return nil, errors.New("the local vault has no file: set COMMHEAD_VAULT_KEYS")
+		}
+		return vault.NewLocal(cfg.VaultKeys), nil
 	default:
-		return nil, fmt.Errorf("vault %q: Comm Head knows azure, aws and env (COMMHEAD_VAULT)", cfg.Vault)
+		return nil, fmt.Errorf("vault %q: Comm Head knows azure, aws, env and local (COMMHEAD_VAULT)", cfg.Vault)
 	}
 }
 

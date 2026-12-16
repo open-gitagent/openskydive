@@ -126,6 +126,14 @@ func TestTheEnvVaultIsForThisComputerAlone(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "COMMHEAD_VAULT=env") {
 		t.Errorf("on an address others reach: %v", err)
 	}
+	cfg, err := configFrom(env(map[string]string{"COMMHEAD_VAULT": "local", "COMMHEAD_VAULT_KEYS": "/keys.json"}))
+	if err != nil || cfg.Vault != "local" || cfg.VaultKeys != "/keys.json" {
+		t.Errorf("the local vault on 127.0.0.1: %+v, %v", cfg.Vault, err)
+	}
+	_, err = configFrom(env(map[string]string{"COMMHEAD_VAULT": "local", "COMMHEAD_ADDR": "0.0.0.0:8080"}))
+	if err == nil || !strings.Contains(err.Error(), "COMMHEAD_VAULT=local") {
+		t.Errorf("the local vault on an address others reach: %v", err)
+	}
 }
 
 // TestAModelServicesAddressComesFromItsSetting checks that a model

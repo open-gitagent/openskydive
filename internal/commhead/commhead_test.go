@@ -182,7 +182,7 @@ func TestServeRefusesAVaultItCannotUse(t *testing.T) {
 		cfg  Config
 		want string
 	}{
-		{Config{Vault: "keychain"}, `vault "keychain": Comm Head knows azure, aws and env (COMMHEAD_VAULT)`},
+		{Config{Vault: "keychain"}, `vault "keychain": Comm Head knows azure, aws, env and local (COMMHEAD_VAULT)`},
 		{Config{Vault: "azure", Azure: vault.AzureSettings{Address: "https://acme.example.com"}}, "the vault's address"},
 		{Config{Vault: "aws", AWS: vault.AWSSettings{Region: "Europe"}}, "the AWS region"},
 	} {

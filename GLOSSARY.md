@@ -208,7 +208,7 @@ A sealed value kept in the vault, such as an app's password, that a step names b
 _Avoid_: credential, password (one kind of secret), key
 
 **Vault**:
-Where a computer's secrets are kept, Azure Key Vault or AWS Secrets Manager, which Comm Head reads on the computer, signed in as the computer; the Console sets which vault it is, nothing secret, and can test the connection. The development vault reads them from Comm Head's own environment, on a computer reached by itself alone.
+Where a computer's secrets are kept, Azure Key Vault or AWS Secrets Manager, which Comm Head reads on the computer, signed in as the computer; the Console sets which vault it is, nothing secret, and can test the connection. The development vault reads them from Comm Head's own environment, and the local vault from a file the Console beside it writes as a person enters a model's key, each on a computer reached by itself alone.
 _Avoid_: credential store, key store, safe
 
 **Permission mode**:
