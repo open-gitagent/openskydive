@@ -57,12 +57,14 @@ static NSString *const commhead = @"127.0.0.1:47880";
 
 // startServices runs the quick start's script, which runs the Console and
 // Comm Head until it is told to stop. A copy of the script left running
-// by an app that crashed is stopped first: it would hold the ports.
+// is stopped first, as it would hold the ports: one of an app that
+// crashed, or of another copy of the app, such as an older one opened
+// from its disk image.
 - (void)startServices {
 	NSString *script = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"deploy/quickstart/quickstart.sh"];
 	self.home = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/OpenSkydive"];
 	[NSFileManager.defaultManager createDirectoryAtPath:self.home withIntermediateDirectories:YES attributes:nil error:nil];
-	NSTask *left = [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/pkill"] arguments:@[@"-f", script] error:nil terminationHandler:nil];
+	NSTask *left = [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/pkill"] arguments:@[@"-f", @"OpenSkydive.app/Contents/Resources/deploy/quickstart/quickstart.sh"] error:nil terminationHandler:nil];
 	[left waitUntilExit];
 	if (left.terminationStatus == 0) {
 		[NSThread sleepForTimeInterval:1];
