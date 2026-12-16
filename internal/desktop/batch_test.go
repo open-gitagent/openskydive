@@ -18,7 +18,7 @@ func TestRunBatchRunsStepsInOrder(t *testing.T) {
 	r := c.tool("run_batch", map[string]any{"delay_ms": 0, "steps": []map[string]any{
 		{"tool": "click_element", "args": map[string]any{"element_token": "s1:3"}},
 		{"tool": "computer__fill_field", "args": map[string]any{"element_token": "s1:2", "value": "final"}},
-		{"tool": "send_key", "args": map[string]any{"element_token": "s1:2", "key": "tab"}},
+		{"tool": "functions.send_key", "args": map[string]any{"element_token": "s1:2", "key": "tab"}},
 	}})
 	if r.IsError || !strings.HasPrefix(r.text(), "1. clicked s1:3") || !strings.Contains(r.text(), "\n3. pressed tab") {
 		t.Errorf("run_batch answered\n%s", r.text())

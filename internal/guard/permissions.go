@@ -174,11 +174,16 @@ func batchSteps(doc any) []batchStep {
 }
 
 // StepTool is the tool a run_batch step names, as the driver reads it: a
-// name with a prefix, such as "computer__click_element", is the tool after
-// its last "__".
+// name with a prefix, such as "computer__click_element" or
+// "functions.click_element", is the tool after its last "__" or ".".
 func StepTool(name string) string {
-	if i := strings.LastIndex(name, "__"); groupOf(name) == "" && i >= 0 && groupOf(name[i+2:]) != "" {
-		return name[i+2:]
+	if groupOf(name) != "" {
+		return name
+	}
+	for _, mark := range []string{"__", "."} {
+		if i := strings.LastIndex(name, mark); i >= 0 && groupOf(name[i+len(mark):]) != "" {
+			return name[i+len(mark):]
+		}
 	}
 	return name
 }

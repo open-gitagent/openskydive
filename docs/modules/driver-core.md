@@ -192,7 +192,7 @@ A value the driver does not know is refused when it starts, never guessed.
   its top-left corner; a window point is on the window's. A point in a
   minimised window is refused.
 - **`run_batch` runs reading tools too**, gives the pictures they took, and
-  takes a tool named with a prefix (`computer__click_element`). One that
+  takes a tool named with a prefix (`computer__click_element`, `functions.click_element`). One that
   fails, or is stopped, says in its structured part the step it stopped
   at (`stopped_at`, from 1), so the steps before it are known to have run
   whole, as a chat's kept actions need.

@@ -183,6 +183,8 @@ func TestPermissionsAllowOrRefuseEachCall(t *testing.T) {
 		{[]string{"read", "run_batch"}, "run_batch", `{"steps":[{"tool":"read_window","args":{"pid":7}}]}`, ""},
 		{[]string{"read", "run_batch"}, "run_batch", `{"steps":[{"tool":"read_window"},{"tool":"computer__type_keys","args":{"text":"x"}}]}`,
 			`step 2: type_keys needs the permission "type_keys" or "act"`},
+		{[]string{"read", "run_batch"}, "run_batch", `{"steps":[{"tool":"functions.read_window"},{"tool":"functions.type_keys","args":{"text":"x"}}]}`,
+			`step 2: type_keys needs the permission "type_keys" or "act"`},
 		{[]string{"read"}, "run_batch", `{"steps":[{"tool":"read_window"}]}`, `run_batch needs the permission "run_batch" or "act"`},
 		{nil, "format_disk", `{}`, "format_disk is not one of the driver's tools"},
 		{nil, "start_recording", `{}`, "start_recording is the person's recording, which Comm Head runs: a session never calls it"},

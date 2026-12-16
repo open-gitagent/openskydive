@@ -72,14 +72,17 @@ func (b *batchMarks) summary() map[string]any {
 }
 
 // toolName is a step's tool as the driver names it. A model may see the
-// tools under a prefix (computer__click_element) and name a step that way.
+// tools under a prefix (computer__click_element, functions.click_element)
+// and name a step that way.
 func (d *Driver) toolName(name string) string {
 	if _, ok := d.tools[name]; ok {
 		return name
 	}
-	if i := strings.LastIndex(name, "__"); i >= 0 {
-		if _, ok := d.tools[name[i+2:]]; ok {
-			return name[i+2:]
+	for _, mark := range []string{"__", "."} {
+		if i := strings.LastIndex(name, mark); i >= 0 {
+			if _, ok := d.tools[name[i+len(mark):]]; ok {
+				return name[i+len(mark):]
+			}
 		}
 	}
 	return name

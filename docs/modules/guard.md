@@ -25,7 +25,7 @@ core package, `internal/guard`: no HTTP, no SQL.
 | `Browser(app)` | Whether an app's name names a browser, the only app the agent may give pages to (`msedge.exe` does): Comm Head asks it of a window whose page a chat's action keeps |
 | `LooksSecret(text)` | Whether a text shows what the guard finds sensitive though nobody sealed it (a key, a token, a card number, an IBAN): Comm Head asks it of a value a recording captured |
 | `RecordingTool(tool)` | Whether a tool is one of the driver's recording tools, which Comm Head never offers the agent |
-| `StepTool(name)` | The tool a `run_batch` step names, as the driver reads it (`computer__click_element` is `click_element`): what Comm Head keeps a chat's batch by |
+| `StepTool(name)` | The tool a `run_batch` step names, as the driver reads it (`computer__click_element` and `functions.click_element` are `click_element`): what Comm Head keeps a chat's batch by |
 | `Scrub(text)` | Any text bound for an event or a log, or compared with a result: every value in it as its reference, in the one form a result shows it (below) |
 | `Emit(event)` | Writes an event of the session through `emit` with its text scrubbed, for the events the guard does not write itself: the runner's `step_*`, `row_done` and `agent_did`, whose actions' values, windows and names are scrubbed too |
 | `ErrRefused` | What the error of a call the guard did not let go wraps |
