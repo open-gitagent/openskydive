@@ -522,6 +522,12 @@ func TestAChatThatWatchesGivesTheOwnLoopTheScreenBeforeEachStep(t *testing.T) {
 	if n := strings.Count(string(last), "data:image/jpeg"); n != 1 || !strings.Contains(string(last), "base64,frame3") || strings.Count(string(last), screenNow) != 1 {
 		t.Errorf("the last call sent %d pictures, want the screen as it is now alone:\n%s", n, last)
 	}
+	// The model reads x and y off a picture of the whole screen, so the
+	// driver is told to take them as points on the screen, even when the
+	// model names the window they are in.
+	if !slices.Equal(r.driver.points, []string{"screen", "screen"}) {
+		t.Errorf("the driver was told to read points as %q, want screen for each action", r.driver.points)
+	}
 }
 
 // TestACallMadeAgainAndAgainIsNotMadeAThirdTime checks that Comm Head's

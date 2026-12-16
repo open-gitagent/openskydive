@@ -32,13 +32,17 @@ const (
 
 // pointArgs names what a pointer tool aims at: an element by its token, or a
 // point. A point is in the window with window_id, from its top-left corner,
-// or on the screen when no window is given; read off a picture that was
+// or on the screen when no window is given or _points is "screen"; read off a picture that was
 // shrunk, it is scaled back as that picture was.
 type pointArgs struct {
 	Token    string   `json:"element_token"`
 	X        *float64 `json:"x"`
 	Y        *float64 `json:"y"`
 	WindowID int64    `json:"window_id"`
+	// Points is "screen" when x and y were read off a picture of the
+	// whole screen, as in a chat that is shown it: they are then a point
+	// on the screen even when the window is named. Comm Head sets it.
+	Points string `json:"_points"`
 }
 
 // spot is where a pointer tool acts: a point on the screen, the window it
@@ -73,22 +77,42 @@ func (d *Driver) spotOf(ctx context.Context, a pointArgs) (spot, error) {
 		if w.Minimized {
 			return spot{}, fmt.Errorf("window %d is minimised, so it has no place on the screen: restore it first", w.ID)
 		}
+		if a.Points == pointsOnScreen {
+			return d.screenSpot(ctx, *a.X, *a.Y, &w)
+		}
 		x, y := d.pictureScale(w.ID).toScreen(*a.X, *a.Y)
 		if x >= w.Bounds.W || y >= w.Bounds.H {
 			return spot{}, fmt.Errorf("point %d,%d is outside window %d, which is %dx%d", x, y, w.ID, w.Bounds.W, w.Bounds.H)
 		}
 		return spot{x: w.Bounds.X + x, y: w.Bounds.Y + y, w: &w, what: fmt.Sprintf("point %d,%d in window %d", x, y, w.ID)}, nil
 	}
+	return d.screenSpot(ctx, *a.X, *a.Y, nil)
+}
+
+// pointsOnScreen is the _points of a point read off the whole screen.
+const pointsOnScreen = "screen"
+
+// screenSpot is a point read off the last picture of the whole screen.
+// With w, it must lie in that window, which is brought forward before the
+// pointer acts there.
+func (d *Driver) screenSpot(ctx context.Context, px, py float64, w *Window) (spot, error) {
 	screen, err := d.backend.Screen(ctx)
 	if err != nil {
 		return spot{}, fmt.Errorf("read the screen's size: %w", err)
 	}
-	x, y := d.pictureScale(0).toScreen(*a.X, *a.Y)
+	x, y := d.pictureScale(0).toScreen(px, py)
 	x, y = screen.X+x, screen.Y+y
 	if !screen.contains(x, y) {
 		return spot{}, fmt.Errorf("point %d,%d is outside the screen, which is %dx%d", x, y, screen.W, screen.H)
 	}
-	return spot{x: x, y: y, what: fmt.Sprintf("point %d,%d", x, y)}, nil
+	if w == nil {
+		return spot{x: x, y: y, what: fmt.Sprintf("point %d,%d", x, y)}, nil
+	}
+	b := w.Bounds
+	if x < b.X || y < b.Y || x >= b.X+b.W || y >= b.Y+b.H {
+		return spot{}, fmt.Errorf("point %d,%d on the screen is outside window %d, which is at %d,%d and %dx%d", x, y, w.ID, b.X, b.Y, b.W, b.H)
+	}
+	return spot{x: x, y: y, w: w, what: fmt.Sprintf("point %d,%d on the screen, in window %d", x, y, w.ID)}, nil
 }
 
 // pictureScale is the scale of the last picture of a window, or of the

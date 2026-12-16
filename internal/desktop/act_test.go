@@ -87,6 +87,32 @@ func TestAPointerClickBringsItsWindowToTheFront(t *testing.T) {
 	}
 }
 
+// TestAPointReadOffTheScreenIsAScreenPointInItsWindow checks a point
+// given with _points "screen", as Comm Head marks the actions of a chat
+// that is shown the whole screen: x and y are a point on the screen even
+// when the window is named. The window is brought forward and the click
+// lands there; a point outside that window is refused, and a batch passes
+// the mark to its steps. A model shown the whole screen named Chrome's
+// window with a point read off the screen, and the click landed a
+// window's offset away.
+func TestAPointReadOffTheScreenIsAScreenPointInItsWindow(t *testing.T) {
+	f := newFake()
+	c := serveFake(t, f)
+	r := c.tool("click_element", map[string]any{"window_id": 12, "x": 1010, "y": 520, "_points": "screen"})
+	if r.IsError || !slices.Equal(f.done(), []string{"activate 12", "click 1010,520 left 1"}) {
+		t.Errorf("a click at a screen point in the Browser window answered %q; the backend did %v", r.text(), f.done())
+	}
+	if r := c.tool("click_element", map[string]any{"window_id": 12, "x": 10, "y": 20, "_points": "screen"}); !r.IsError || !strings.Contains(r.text(), "outside window 12") {
+		t.Errorf("a screen point outside the window answered %q", r.text())
+	}
+	c.tool("run_batch", map[string]any{"delay_ms": 0, "_points": "screen", "steps": []map[string]any{
+		{"tool": "click_element", "args": map[string]any{"window_id": 12, "x": 1020, "y": 530}},
+	}})
+	if got := f.done(); !slices.Contains(got, "click 1020,530 left 1") {
+		t.Errorf("a batch's click at a screen point did %v, want a click at 1020,530", got)
+	}
+}
+
 // TestAClickNeedsATargetItCanUse checks the refusals before anything moves:
 // no target, a point off the window, a bad button or count.
 func TestAClickNeedsATargetItCanUse(t *testing.T) {

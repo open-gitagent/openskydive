@@ -359,6 +359,9 @@ func (c *agentSession) answer(ctx context.Context, tool string, input json.RawMe
 				"\nDo as they say; make the call again only if it still fits.", failed: true}
 		}
 	}
+	if c.look != nil {
+		input = onScreen(input)
+	}
 	ans := answerTool(ctx, c.guard, c.hide, c.told, tool, input)
 	atomic.StoreInt64(&c.acted, time.Now().UnixNano())
 	c.steps.keep(tool, input, ans.structured, ans.failed)
@@ -521,6 +524,23 @@ type toolAnswer struct {
 
 // picture is a picture a tool gave: its media type and its bytes in base64.
 type picture struct{ mediaType, data string }
+
+// onScreen marks a call's arguments for the driver to read x and y as a
+// point on the screen: an agent that watches is shown the whole screen,
+// and reads its points off that, even when it names the window they are
+// in. Arguments that are no JSON object are left for the guard to refuse.
+func onScreen(input json.RawMessage) json.RawMessage {
+	var args map[string]json.RawMessage
+	if json.Unmarshal(input, &args) != nil || args == nil {
+		return input
+	}
+	args["_points"] = json.RawMessage(`"screen"`)
+	marked, err := json.Marshal(args)
+	if err != nil {
+		return input
+	}
+	return marked
+}
 
 // answerTool makes one tool call an agent asked for through guard g and
 // gives its answer: the driver's words, hidden by hide, its pictures (the

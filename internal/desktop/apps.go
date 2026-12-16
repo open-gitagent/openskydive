@@ -148,8 +148,9 @@ func (d *Driver) findApps(ctx context.Context, _ json.RawMessage) (*result, erro
 // it at once.
 //
 // An app that was running already opens no new window: after a moment its
-// front window is taken, by the pid started, or, for a browser given pages,
-// by its name, since it opens them in its own window under its own pid; or,
+// front window is taken, by the pid started or the app's name, or, for a
+// browser given pages, by its name, since it opens them in its own window
+// under its own pid; or,
 // for a program that hands a file to the same app running and ends, as
 // Excel does, by that app's window showing the file's name ("Excel"
 // becomes "plan - Excel").
@@ -231,7 +232,10 @@ func (d *Driver) openApp(ctx context.Context, args json.RawMessage) (*result, er
 			// A page opened in a browser that runs already opens no window,
 			// and the browser need not be in front for it to load.
 			inTab := tab && SameName(w.App, a.Name)
-			if time.Since(start) > reuseWait && (inTab || w.Focused && ((pid > 0 && w.PID == pid) || handed)) {
+			// The app named in front counts too: a launch may give no pid
+			// of the app, or another process's.
+			named := a.Name != "" && SameName(w.App, a.Name)
+			if time.Since(start) > reuseWait && (inTab || w.Focused && ((pid > 0 && w.PID == pid) || handed || named)) {
 				text := fmt.Sprintf("pid %d was running already: window %d %s is in front", w.PID, w.ID, clip(w.Title, lineWidth))
 				if !w.Focused {
 					text = fmt.Sprintf("pid %d was running already: window %d %s", w.PID, w.ID, clip(w.Title, lineWidth))

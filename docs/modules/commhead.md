@@ -271,7 +271,8 @@ next start.
   The model service takes pictures, not video. The pictures are for
   seeing; in the own loop the agent acts from the picture first, a
   click at a point it reads off it, and reads a window's text where the
-  picture is not enough. They are taken from the driver directly, not
+  picture is not enough. Each of its actions goes to the driver with
+  `_points: "screen"`, so a point is read as one on the screen. They are taken from the driver directly, not
   through the guard: a chat holds no sealed value a picture could show.
   A chat asking to watch fails on a computer whose screenshots are
   turned off, and no picture is kept or logged.

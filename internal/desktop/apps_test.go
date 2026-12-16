@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestFindAppsListsRunningAndInstalledApps checks that find_apps says which
@@ -40,6 +41,20 @@ func TestOpeningARunningAppGivesItsWindow(t *testing.T) {
 	r := c.tool("open_app", map[string]any{"name": "Browser", "urls": []string{"https://example.com"}})
 	if !strings.Contains(r.text(), `window 12 "Browser" is in front; the page opens in it`) {
 		t.Errorf("open_app Browser with a page answered %q", r.text())
+	}
+}
+
+// TestARunningAppWhoseLaunchNamesAnotherProcessGivesItsWindow checks an
+// app running already whose launch gives no pid of the app, as a launch
+// on the Mac may: once the app named is in front with no new window, its
+// window is given at once. "Open Chrome" once waited ten seconds for a new
+// window that never came.
+func TestARunningAppWhoseLaunchNamesAnotherProcessGivesItsWindow(t *testing.T) {
+	c := serveFake(t, newFake())
+	began := time.Now()
+	r := c.tool("open_app", map[string]any{"name": "Browser"})
+	if !strings.Contains(r.text(), `pid 200 was running already: window 12 "Browser" is in front`) || time.Since(began) > 3*time.Second {
+		t.Errorf("open_app Browser answered %q after %s", r.text(), time.Since(began).Round(time.Second))
 	}
 }
 

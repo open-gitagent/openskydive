@@ -92,7 +92,7 @@ func (d *Driver) toolName(name string) string {
 // that fails. Reading tools may run in a batch too, and their pictures are
 // given with its answer, so a point read off one was read off a picture the
 // agent saw. The batch's shape is checked before any step runs. A
-// batch's _verify holds for every step. When a step fails, the marks of the
+// batch's _verify and _points hold for every step. When a step fails, the marks of the
 // steps that ran are still given, so a batch that sent something and then
 // failed is still known to have sent it, with the step it stopped at.
 func (d *Driver) runBatch(ctx context.Context, args json.RawMessage) (*result, error) {
@@ -103,6 +103,7 @@ func (d *Driver) runBatch(ctx context.Context, args json.RawMessage) (*result, e
 		} `json:"steps"`
 		DelayMS *int   `json:"delay_ms"`
 		Verify  string `json:"_verify"`
+		Points  string `json:"_points"`
 	}
 	if err := decodeArgs(args, &a); err != nil {
 		return nil, err
@@ -132,12 +133,15 @@ func (d *Driver) runBatch(ctx context.Context, args json.RawMessage) (*result, e
 		if _, ok := d.tools[s.Tool]; !ok {
 			return nil, fmt.Errorf("step %d: unknown tool %q", i+1, s.Tool)
 		}
-		if a.Verify != "" {
-			withVerify, err := setVerify(s.Args, a.Verify)
+		for name, v := range map[string]string{"_verify": a.Verify, "_points": a.Points} {
+			if v == "" {
+				continue
+			}
+			with, err := setArg(a.Steps[i].Args, name, v)
 			if err != nil {
 				return nil, fmt.Errorf("step %d: %w", i+1, err)
 			}
-			a.Steps[i].Args = withVerify
+			a.Steps[i].Args = with
 		}
 	}
 
@@ -175,18 +179,19 @@ func (d *Driver) runBatch(ctx context.Context, args json.RawMessage) (*result, e
 	return &result{text: strings.Join(lines, "\n"), images: images, structured: did.summary()}, nil
 }
 
-// setVerify returns a step's arguments with _verify set.
-func setVerify(args json.RawMessage, verify string) (json.RawMessage, error) {
+// setArg returns a step's arguments with name set to value: the batch's
+// _verify and _points hold for each of its steps.
+func setArg(args json.RawMessage, name, value string) (json.RawMessage, error) {
 	m := map[string]json.RawMessage{}
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &m); err != nil {
 			return nil, fmt.Errorf("bad arguments: %w", err)
 		}
 	}
-	v, err := json.Marshal(verify)
+	v, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
-	m["_verify"] = v
+	m[name] = v
 	return json.Marshal(m)
 }

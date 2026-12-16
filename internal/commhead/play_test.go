@@ -41,6 +41,7 @@ func (d noDriver) Call(_ context.Context, tool string, _ any) (json.RawMessage, 
 type signInDriver struct {
 	mu     sync.Mutex
 	filled []string
+	points []string // each action's _points: how its x and y are read
 }
 
 // Call answers as the driver would, for that one window.
@@ -63,11 +64,13 @@ func (d *signInDriver) Call(_ context.Context, tool string, args any) (json.RawM
 	}
 	b, _ := json.Marshal(args)
 	var a struct {
-		Value string `json:"value"`
+		Value  string `json:"value"`
+		Points string `json:"_points"`
 	}
 	json.Unmarshal(b, &a)
 	d.mu.Lock()
 	d.filled = append(d.filled, a.Value)
+	d.points = append(d.points, a.Points)
 	d.mu.Unlock()
 	return json.RawMessage(`{"content":[{"type":"text","text":"done"}]}`), nil
 }

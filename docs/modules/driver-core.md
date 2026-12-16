@@ -189,8 +189,13 @@ A value the driver does not know is refused when it starts, never guessed.
   than 1568 pixels on its longest side is shrunk, and the driver keeps its
   scale, measured against the screen area it shows, so a high-density
   screen maps right. A screen point is on the `read_screen` picture, from
-  its top-left corner; a window point is on the window's. A point in a
-  minimised window is refused.
+  its top-left corner; a window point is on the window's. With `_points:
+  "screen"`, which Comm Head sets in a chat shown the whole screen, a
+  point is on the screen's picture even when a window is named: the
+  window is brought forward and the point must lie in it. A model shown
+  the screen named the window with a point read off the screen, and the
+  click landed the window's offset away. A point in a minimised window is
+  refused.
 - **`run_batch` runs reading tools too**, gives the pictures they took, and
   takes a tool named with a prefix (`computer__click_element`, `functions.click_element`). One that
   fails, or is stopped, says in its structured part the step it stopped
