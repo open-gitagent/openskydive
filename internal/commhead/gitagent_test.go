@@ -737,7 +737,7 @@ func TestAPersonStopsTheAgentsTask(t *testing.T) {
 		t.Errorf("the driver typed %q after the stop", r.driver.filled)
 	}
 	rec := r.took(t)
-	if !rec.Aborted || len(rec.Results) != 1 || !rec.Results[0].IsError || !strings.Contains(rec.Results[0].Content, "A person stopped this task") {
+	if !rec.Aborted || len(rec.Results) != 1 || !rec.Results[0].IsError || !strings.Contains(rec.Results[0].Content, "The person stopped this task") {
 		t.Errorf("gitagent aborted %v, got %+v", rec.Aborted, rec.Results)
 	}
 	var kinds []string

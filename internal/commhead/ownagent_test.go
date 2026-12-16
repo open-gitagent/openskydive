@@ -368,9 +368,9 @@ func TestAPersonStopsTheAgentsTaskInItsOwnLoop(t *testing.T) {
 // action: the next call is not made, a task_stopped event says why, and
 // input from before the task began stops nothing.
 func TestAPersonsTouchTakesTheComputerBack(t *testing.T) {
-	margin := inputMargin
-	inputMargin = 0
-	defer func() { inputMargin = margin }()
+	margin, given := inputMargin, handOver
+	inputMargin, handOver = 0, 0
+	defer func() { inputMargin, handOver = margin, given }()
 	r := newModelRig(t, []modelReply{
 		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"one"}`},
 		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"two"}`},
@@ -400,6 +400,35 @@ func TestAPersonsTouchTakesTheComputerBack(t *testing.T) {
 		return e.Kind == protocol.KindTaskStopped && strings.Contains(e.Text, "you used the mouse or keyboard")
 	}) {
 		t.Errorf("no event says the person took the computer back: %+v", r.events)
+	}
+}
+
+// TestGivingATaskIsNotTakingTheComputerBack checks that the mouse and
+// keyboard a person uses while they hand a task over, as a click on the
+// microphone and the hand still on the mouse after it, stop nothing: the
+// task is played to its end.
+func TestGivingATaskIsNotTakingTheComputerBack(t *testing.T) {
+	margin, given := inputMargin, handOver
+	inputMargin, handOver = 0, time.Hour
+	defer func() { inputMargin, handOver = margin, given }()
+	r := newModelRig(t, []modelReply{
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"one"}`},
+		{Call: "fill_field", Args: `{"element_token":"s1:1","value":"two"}`},
+		{Say: "Both typed."},
+	})
+	r.agent.stopAsked = func() bool { return false }
+	r.agent.sinceInput = func() (time.Duration, bool) { return 0, true }
+	outcome, why := r.agent.Chat(context.Background(), "Type one, then two.", func(context.Context) ([]string, error) {
+		return nil, context.DeadlineExceeded
+	})
+	if outcome != protocol.OutcomeDone {
+		t.Fatalf("the chat ended %s: %s", outcome, why)
+	}
+	if !slices.Equal(r.driver.filled, []string{"one", "two"}) {
+		t.Errorf("the driver typed %q, want both values", r.driver.filled)
+	}
+	if slices.ContainsFunc(r.events, func(e protocol.Event) bool { return e.Kind == protocol.KindTaskStopped }) {
+		t.Errorf("the task was stopped: %+v", r.events)
 	}
 }
 

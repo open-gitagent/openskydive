@@ -210,8 +210,10 @@ type agentSession struct {
 	// sinceInput is how long ago the mouse or keyboard was last used; nil
 	// outside a chat. acted is when the agent's last tool call ended, or
 	// its task began, as nanoseconds: input after it is the person's.
+	// began is when its task began, as nanoseconds.
 	sinceInput func() (time.Duration, bool)
 	acted      int64
+	began      int64
 }
 
 // inputMargin is how long after an action of the agent's the mouse and
@@ -219,14 +221,29 @@ type agentSession struct {
 // variable, so a test can shorten it.
 var inputMargin = 300 * time.Millisecond
 
+// handOver is how long after a person gave a task their mouse and
+// keyboard are still part of giving it. A person at the computer itself
+// clicks the microphone or presses Enter to give the task, and their hand
+// is still on the mouse a moment later: that is not taking the computer
+// back. A variable, so a test can change it.
+var handOver = 3 * time.Second
+
 // touched reports whether the person used the mouse or keyboard since the
-// agent's last action, which takes the computer back from it.
+// agent's last action, and after the time they took to hand the task
+// over, which takes the computer back from it.
 func (c *agentSession) touched() bool {
 	if c.sinceInput == nil {
 		return false
 	}
 	ago, ok := c.sinceInput()
-	return ok && time.Now().Add(-ago).After(time.Unix(0, atomic.LoadInt64(&c.acted)).Add(inputMargin))
+	if !ok {
+		return false
+	}
+	theirs := time.Unix(0, atomic.LoadInt64(&c.acted)).Add(inputMargin)
+	if given := time.Unix(0, atomic.LoadInt64(&c.began)).Add(handOver); given.After(theirs) {
+		theirs = given
+	}
+	return time.Now().Add(-ago).After(theirs)
 }
 
 // hide is text as it may leave the computer: scrubbed by the guard, which
@@ -271,7 +288,7 @@ func (c *agentSession) stopped(tool string) (toolAnswer, bool, error) {
 	if _, err := c.guard.Emit(e); err != nil {
 		return toolAnswer{}, true, err
 	}
-	return toolAnswer{text: "A person stopped this task: do nothing more, and wait for their next message.", failed: true}, true, nil
+	return toolAnswer{text: "The person stopped this task: do nothing more for it. Their next message is a new task, which you do as usual.", failed: true}, true, nil
 }
 
 // answer makes one tool call the agent asked for, through the guard, as
@@ -354,6 +371,7 @@ func (c *agentSession) chatLoop(ctx context.Context, stop context.CancelCauseFun
 		c.steps = did{on: true, chat: true, scrub: c.hide}
 		end := c.limitTurn(stop)
 		atomic.StoreInt64(&c.acted, time.Now().UnixNano())
+		atomic.StoreInt64(&c.began, time.Now().UnixNano())
 		err := turn(ctx, text)
 		end()
 		c.writeDid()
