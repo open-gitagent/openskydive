@@ -642,9 +642,10 @@ func TestAChatThatAsksHoldsWhatMaySendForAPerson(t *testing.T) {
 }
 
 // TestAChatThatGoesAheadSendsWithoutAsking checks a chat in auto mode:
-// the agent's actions that may send, save or close go as an action on its
-// own step would, without _outward and asking nobody; a delete still goes
-// with _outward "refuse", and a file dialog still asks.
+// the agent's actions that may send, save or close go without _outward,
+// asking nobody, and without _verify, so the driver does not refuse one
+// for want of expect, as the person chose that the agent goes on; a
+// delete still goes with _outward "refuse", and a file dialog still asks.
 func TestAChatThatGoesAheadSendsWithoutAsking(t *testing.T) {
 	r := newChatRig(t, protocol.PermissionAuto)
 	for _, c := range []struct{ tool, args string }{
@@ -654,7 +655,7 @@ func TestAChatThatGoesAheadSendsWithoutAsking(t *testing.T) {
 		{"manage_window", `{"window_id":3,"action":"close"}`},
 	} {
 		calls := len(r.driver.calls)
-		if _, err := r.agentCall(c.tool, c.args); err != nil || len(r.driver.calls) != calls+1 || r.sent(t)["_outward"] != nil || r.sent(t)["_verify"] != "required" {
+		if _, err := r.agentCall(c.tool, c.args); err != nil || len(r.driver.calls) != calls+1 || r.sent(t)["_outward"] != nil || r.sent(t)["_verify"] != nil {
 			t.Errorf("%s %s: %v, went with %v", c.tool, c.args, err, r.sent(t))
 		}
 	}

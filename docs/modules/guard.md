@@ -185,7 +185,9 @@ other, saying why.
   sends it again without `_outward` once they approve: with its `expect`
   read again if it gave one, and without `_verify` if not. An action a person
   is asked about first (a file dialog's, `approve:`) is not held again.
-  `auto`: such an action goes as on the agent's own step, asking nobody.
+  `auto`: such an action goes asking nobody, and without `_verify`
+  `required`, so the driver does not refuse it for want of `expect` (the
+  person chose that the agent goes on; fields it does give are read again).
   In both, an action on an element whose name holds delete, remove, erase
   or discard as a whole word ("Delete", "Remove account", not "Deleted
   Items"), or in a window, not a browser's, whose title holds one (a

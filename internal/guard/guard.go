@@ -298,7 +298,10 @@ func (g *Guard) judge(ctx context.Context, tool string, doc any, input json.RawM
 	if err != nil {
 		return nil, err.Error()
 	}
-	if groupOf(tool) == permAct {
+	// An action that may send needs expect, except in a chat whose person
+	// chose that the agent goes on without asking: the agent, reading a
+	// picture, cannot always name the fields, and would be stuck.
+	if groupOf(tool) == permAct && g.chat != protocol.PermissionAuto {
 		swapped["_verify"] = "required"
 	}
 	if g.agent {
