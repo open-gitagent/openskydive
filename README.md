@@ -1,7 +1,21 @@
+<div align="center">
+
 # OpenSkydive
 
 **Talk to your computer, and it does the work. On your machine, with your
 keys, under your rules.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms: macOS, Windows, Linux (early)](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%28early%29-lightgrey.svg)
+![Status: preview](https://img.shields.io/badge/status-preview-fe4b1e.svg)
+[![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg)](go.mod)
+
+</div>
+
+![OpenSkydive searches the web for the tallest building, then writes a two-line note about it in TextEdit](docs/media/search-and-write.gif)
+
+*Typed: "Find the tallest building in the world and write two lines about it
+in TextEdit." Typing is shown at real speed; the agent's steps are sped up.*
 
 OpenSkydive is an open-source desktop agent for macOS, Windows and Linux.
 Say or type what you want ("open Chrome and search for flights to Goa",
@@ -14,9 +28,11 @@ system's accessibility layer, so it can work with screen pictures turned
 off. Every action passes a guard that never lets it delete anything,
 asks you before it sends, and keeps your secrets away from the model.
 
-> **Status: preview.** It works day to day on macOS and Windows, and Linux
-> is catching up. Builds are not code-signed yet, so your system will warn
-> you the first time you open one.
+> **Status: preview.** It works day to day on macOS and Windows. On Linux
+> it is early: the driver and the package pass their tests on a Linux
+> desktop, but a full chat there is not tested yet and there is no app to
+> install, only the archive. Builds are not code-signed yet, so your system
+> will warn you the first time you open one.
 
 ---
 
